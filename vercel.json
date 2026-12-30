@@ -3,7 +3,17 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "apps/web/dist",
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "{apps/api/dist/**,apps/api/src/db/migrations/**,packages/shared/dist/**}",
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.mjs"
+    },
     {
       "source": "/((?!api/|assets/|manifest\\.webmanifest|sw\\.js|favicon\\.ico).*)",
       "destination": "/index.html"
