@@ -1,0 +1,29 @@
+{
+  "name": "enterprise-ecommerce-platform",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:migrate": "npm --workspace @ecommerce/api run db:migrate",
+    "db:seed": "npm --workspace @ecommerce/api run db:seed",
+    "dev:api": "npm --workspace @ecommerce/api run dev",
+    "dev:web": "npm --workspace @ecommerce/web run dev",
+    "build:web": "npm --workspace @ecommerce/web run build",
+    "start:api": "npm --workspace @ecommerce/api run start",
+    "backup": "npm --workspace @ecommerce/api run backup --",
+    "restore": "npm --workspace @ecommerce/api run restore --",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}
