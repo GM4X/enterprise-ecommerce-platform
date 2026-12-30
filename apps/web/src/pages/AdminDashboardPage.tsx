@@ -185,11 +185,10 @@ export function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Navigation Tabs */}
+      {/* Navigation Tabs — only permitted tabs are shown */}
       <div className="flex flex-wrap gap-2 border-b pb-3" style={{ borderColor: 'var(--color-border)' }}>
-        {ADMIN_TABS.map((tab) => {
+        {allowedTabs.map((tab) => {
           const Icon = tab.icon;
-          const isPermitted = tab.perms.some((p) => hasPermission(p));
           const isActive = activeTab === tab.key;
           return (
             <button
@@ -197,9 +196,7 @@ export function AdminDashboardPage() {
               type="button"
               data-testid={`admin-tab-${tab.key}`}
               onClick={() => setActiveTab(tab.key)}
-              className={`theme-btn inline-flex items-center gap-1.5 border px-3 py-2 text-xs sm:text-sm font-semibold transition ${
-                !isPermitted ? 'opacity-50' : ''
-              }`}
+              className="theme-btn inline-flex items-center gap-1.5 border px-3 py-2 text-xs sm:text-sm font-semibold transition"
               style={{
                 borderColor: isActive ? 'var(--color-primary)' : 'var(--color-border)',
                 backgroundColor: isActive ? 'var(--color-primary)' : 'var(--color-surface)',

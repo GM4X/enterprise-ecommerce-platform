@@ -1,6 +1,6 @@
 import { Layers } from 'lucide-react';
 import { useI18n } from '../../i18n';
-import type { CategoryDTO } from '../../lib/api';
+import { resolveApiUrl, type CategoryDTO } from '../../lib/api';
 
 interface CategoryGridProps {
   categories: CategoryDTO[];
@@ -53,16 +53,28 @@ export function CategoryGrid({
                 className="w-full text-start"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-base">{localize(cat.nameEn, cat.nameAr)}</span>
-                  <span
-                    className="rounded-full px-2 py-0.5 text-[11px] font-medium"
-                    style={{
-                      backgroundColor: isSelected ? 'var(--color-primary)' : 'var(--color-bg)',
-                      color: isSelected ? '#ffffff' : 'var(--color-muted)',
-                    }}
-                  >
-                    {cat.children?.length ?? 0}
-                  </span>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {cat.imageFileId && (
+                      <img
+                        src={resolveApiUrl(`/api/v1/files/${cat.imageFileId}`)}
+                        alt={localize(cat.nameEn, cat.nameAr)}
+                        className="h-9 w-9 shrink-0 rounded-lg border object-cover bg-white"
+                        style={{ borderColor: 'var(--color-border)' }}
+                      />
+                    )}
+                    <span className="font-bold text-base truncate">{localize(cat.nameEn, cat.nameAr)}</span>
+                  </div>
+                  {(cat.children?.length ?? 0) > 0 && (
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[11px] font-medium shrink-0"
+                      style={{
+                        backgroundColor: isSelected ? 'var(--color-primary)' : 'var(--color-bg)',
+                        color: isSelected ? '#ffffff' : 'var(--color-muted)',
+                      }}
+                    >
+                      {cat.children!.length}
+                    </span>
+                  )}
                 </div>
                 {(cat.descriptionEn || cat.descriptionAr) && (
                   <p className="mt-1 text-xs line-clamp-2" style={{ color: 'var(--color-muted)' }}>

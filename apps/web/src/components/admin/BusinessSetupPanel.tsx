@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Save } from 'lucide-react';
-import { apiFetch, type BusinessProfileDTO } from '../../lib/api';
+import { ImagePlus, Save, Trash2 } from 'lucide-react';
+import { apiFetch, resolveApiUrl, uploadMediaFile, type BusinessProfileDTO } from '../../lib/api';
 import { useTheme } from '../../lib/theme';
 import { useI18n } from '../../i18n';
 import { formatApiError, PanelCard, StatusAlert } from './AdminUiShared';
@@ -10,6 +10,7 @@ export function BusinessSetupPanel() {
   const { reloadBootstrap } = useTheme();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingField, setUploadingField] = useState<'logo' | 'favicon' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -19,6 +20,8 @@ export function BusinessSetupPanel() {
     nameAr: '',
     taglineEn: '',
     taglineAr: '',
+    logoFileId: null as string | null,
+    faviconFileId: null as string | null,
     defaultCurrency: 'USD',
     taxRateBps: 500,
     supportEmail: '',
@@ -50,6 +53,8 @@ export function BusinessSetupPanel() {
         nameAr: p.nameAr,
         taglineEn: p.taglineEn ?? '',
         taglineAr: p.taglineAr ?? '',
+        logoFileId: p.logoFileId ?? null,
+        faviconFileId: p.faviconFileId ?? null,
         defaultCurrency: p.defaultCurrency,
         taxRateBps: p.taxRateBps,
         supportEmail: p.supportEmail ?? '',
@@ -79,6 +84,42 @@ export function BusinessSetupPanel() {
     void load();
   }, [load]);
 
+  const handleUploadBrandImage = async (field: 'logo' | 'favicon', file: File | null) => {
+    if (!file) return;
+    setUploadingField(field);
+    setError(null);
+    setSuccess(null);
+    try {
+      const uploaded = await uploadMediaFile(file, 'logo');
+      const nextLogo = field === 'logo' ? uploaded.fileId : form.logoFileId;
+      const nextFavicon = field === 'favicon' ? uploaded.fileId : form.faviconFileId;
+      setForm((prev) => ({
+        ...prev,
+        logoFileId: nextLogo,
+        faviconFileId: nextFavicon,
+      }));
+      await apiFetch('/api/v1/admin/business-profile', {
+        method: 'PUT',
+        body: {
+          logoFileId: nextLogo,
+          faviconFileId: nextFavicon,
+        },
+      });
+      await reloadBootstrap();
+      setSuccess(
+        field === 'logo'
+          ? localize('Company logo uploaded and applied to live storefront.', 'تم رفع شعار الشركة وتفعيله في الواجهة فوراً.')
+          : localize('Favicon uploaded and saved.', 'تم رفع أيقونة الموقع وحفظها.')
+      );
+    } catch (err) {
+      const parsed = formatApiError(err, localize);
+      setError(parsed.message);
+      setIsForbidden(parsed.isForbidden);
+    } finally {
+      setUploadingField(null);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -93,6 +134,8 @@ export function BusinessSetupPanel() {
           nameAr: form.nameAr,
           taglineEn: form.taglineEn || null,
           taglineAr: form.taglineAr || null,
+          logoFileId: form.logoFileId,
+          faviconFileId: form.faviconFileId,
           defaultCurrency: form.defaultCurrency,
           taxRateBps: Number(form.taxRateBps),
           supportEmail: form.supportEmail || null,
@@ -137,6 +180,126 @@ export function BusinessSetupPanel() {
           <p className="text-sm" style={{ color: 'var(--color-muted)' }}>{localize('Loading...', 'جارٍ التحميل...')}</p>
         ) : (
           <form onSubmit={handleSave} className="space-y-4">
+            {/* Company Logo & Favicon Upload */}
+            <div
+              className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border p-4"
+              style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg)' }}
+            >
+              <div className="flex items-center gap-4">
+                <div
+                  className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white p-1"
+                  style={{ borderColor: 'var(--color-border)' }}
+                >
+                  {form.logoFileId ? (
+                    <img
+                      src={resolveApiUrl(`/api/v1/files/${form.logoFileId}`)}
+                      alt="Company Logo"
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <ImagePlus className="h-6 w-6 text-slate-400" />
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold">
+                    {localize('Company Logo (Header & Footer)', 'شعار الشركة (الرأس والتذييل)')}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label
+                      className="theme-btn inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white"
+                      style={{ backgroundColor: 'var(--color-primary)' }}
+                    >
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      <span>
+                        {uploadingField === 'logo'
+                          ? localize('Uploading...', 'جارٍ الرفع...')
+                          : localize('Upload Logo', 'رفع الشعار')}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        disabled={uploadingField !== null}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] ?? null;
+                          e.target.value = '';
+                          void handleUploadBrandImage('logo', file);
+                        }}
+                      />
+                    </label>
+                    {form.logoFileId && (
+                      <button
+                        type="button"
+                        onClick={() => setForm((prev) => ({ ...prev, logoFileId: null }))}
+                        className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs text-red-600"
+                        style={{ borderColor: 'var(--color-border)' }}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        {localize('Remove', 'إزالة')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4">
+                <div
+                  className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white p-1"
+                  style={{ borderColor: 'var(--color-border)' }}
+                >
+                  {form.faviconFileId ? (
+                    <img
+                      src={resolveApiUrl(`/api/v1/files/${form.faviconFileId}`)}
+                      alt="Favicon"
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <ImagePlus className="h-6 w-6 text-slate-400" />
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold">
+                    {localize('Site Icon / Favicon', 'أيقونة الموقع (Favicon)')}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label
+                      className="theme-btn inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-xs font-semibold"
+                      style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface)' }}
+                    >
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      <span>
+                        {uploadingField === 'favicon'
+                          ? localize('Uploading...', 'جارٍ الرفع...')
+                          : localize('Upload Icon', 'رفع الأيقونة')}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        disabled={uploadingField !== null}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] ?? null;
+                          e.target.value = '';
+                          void handleUploadBrandImage('favicon', file);
+                        }}
+                      />
+                    </label>
+                    {form.faviconFileId && (
+                      <button
+                        type="button"
+                        onClick={() => setForm((prev) => ({ ...prev, faviconFileId: null }))}
+                        className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs text-red-600"
+                        style={{ borderColor: 'var(--color-border)' }}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        {localize('Remove', 'إزالة')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block text-xs font-medium space-y-1">
                 <span>{localize('Store Name (English)', 'اسم المتجر (إنجليزي)')}</span>

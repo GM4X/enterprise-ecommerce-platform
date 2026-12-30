@@ -2,7 +2,8 @@ import { loadConfig } from '../apps/api/dist/config/env.js';
 import { createDbClient } from '../apps/api/dist/db/client.js';
 import { runMigrations } from '../apps/api/dist/db/migrate.js';
 import { runAllSeeds } from '../apps/api/dist/db/seed.js';
-import { createStorageAdapter } from '../apps/api/dist/integrations/storage/index.js';
+import { seedGeneralTradingCategories } from '../apps/api/dist/db/seed-catalog.js';
+import { DbStorageAdapter } from '../apps/api/dist/integrations/storage/index.js';
 import { buildServer } from '../apps/api/dist/server.js';
 
 let appPromise = null;
@@ -28,12 +29,14 @@ async function initApp() {
   });
 
   const db = await createDbClient(config);
-  const storage = createStorageAdapter(config);
+  const storage = new DbStorageAdapter(db);
 
   await runMigrations(db);
   const countRow = await db.get('SELECT COUNT(*) AS cnt FROM users');
   if (Number(countRow?.cnt ?? 0) === 0) {
     await runAllSeeds(db, config);
+  } else {
+    await seedGeneralTradingCategories(db);
   }
 
   const app = await buildServer({ db, config, storage, logger: false });

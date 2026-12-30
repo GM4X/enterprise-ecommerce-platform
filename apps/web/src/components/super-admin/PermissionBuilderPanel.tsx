@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { KeyRound, Plus, Save, Trash2 } from 'lucide-react';
+import { HelpCircle, KeyRound, Plus, Save, Trash2 } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
+import {
+  PERMISSION_GUIDE,
+  RESOURCE_GUIDE,
+  ROLE_GUIDE,
+} from '../../lib/permission-guide';
 import { useI18n } from '../../i18n';
 import { formatApiError, PanelCard, StatusAlert } from '../admin/AdminUiShared';
 
@@ -55,6 +60,7 @@ export function PermissionBuilderPanel({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [showGuide, setShowGuide] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -192,6 +198,48 @@ export function PermissionBuilderPanel({
     <div className="space-y-5">
       <StatusAlert error={error} success={success} isForbidden={isForbidden} onDismiss={() => { setError(null); setSuccess(null); }} />
 
+      {/* Interactive Roles & Permissions Guide */}
+      <PanelCard
+        title={localize('Roles & Permissions Explanatory Guide', 'الدليل التوضيحي للأدوار وإسناد الصلاحيات')}
+        subtitle={localize(
+          'Only tabs and actions matching a user’s assigned permissions are shown to them — unauthorized sections are hidden automatically.',
+          'تظهر للمستخدم التبويبات والأزرار المطابقة لصلاحياته فقط؛ أي قسم غير مصرح له يُخفى تلقائياً دون رسائل خطأ.'
+        )}
+        actions={
+          <button
+            type="button"
+            onClick={() => setShowGuide((v) => !v)}
+            className="theme-btn inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-semibold"
+            style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg)' }}
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            <span>{showGuide ? localize('Hide Guide', 'إخفاء الدليل') : localize('Show Guide', 'عرض الدليل')}</span>
+          </button>
+        }
+      >
+        {showGuide && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+            {ROLE_GUIDE.map((rg) => (
+              <div
+                key={rg.slug}
+                className="rounded-xl border p-3 space-y-1"
+                style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg)' }}
+              >
+                <div className="font-bold" style={{ color: 'var(--color-primary)' }}>
+                  {localize(rg.nameEn, rg.nameAr)}
+                </div>
+                <div className="font-mono text-[10px]" style={{ color: 'var(--color-muted)' }}>
+                  {rg.slug}
+                </div>
+                <p className="text-[11px] leading-relaxed" style={{ color: 'var(--color-text)' }}>
+                  {localize(rg.purposeEn, rg.purposeAr)}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </PanelCard>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Roles List */}
         <PanelCard title={localize('Roles', 'الأدوار الوظيفية')}>
@@ -275,32 +323,68 @@ export function PermissionBuilderPanel({
                   <span>{localize('Branch-scoped role (restricts access to assigned branch_id)', 'دور مقيد بالفرع')}</span>
                 </label>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[420px] overflow-y-auto pe-1">
-                  {groupedPermissions.map(([resource, perms]) => (
-                    <div key={resource} className="rounded-xl border p-3 space-y-1.5" style={{ borderColor: 'var(--color-border)' }}>
-                      <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-primary)' }}>
-                        {resource}
-                      </div>
-                      {perms.map((p) => (
-                        <label key={p.id} className="flex items-start gap-2 text-xs cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={editCodes.has(p.code)}
-                            onChange={() => toggleEditPerm(p.code)}
-                            className="mt-0.5"
-                          />
-                          <span>
-                            <span className="font-mono font-semibold">{p.code}</span>
-                            {p.description && (
-                              <span className="block text-[11px]" style={{ color: 'var(--color-muted)' }}>
-                                {p.description}
-                              </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[520px] overflow-y-auto pe-1">
+                  {groupedPermissions.map(([resource, perms]) => {
+                    const resMeta = RESOURCE_GUIDE[resource];
+                    const allSelected = perms.every((p) => editCodes.has(p.code));
+                    return (
+                      <div key={resource} className="rounded-xl border p-3 space-y-2" style={{ borderColor: 'var(--color-border)' }}>
+                        <div className="flex items-start justify-between gap-2 border-b pb-1.5" style={{ borderColor: 'var(--color-border)' }}>
+                          <div>
+                            <div className="text-xs font-bold" style={{ color: 'var(--color-primary)' }}>
+                              {resMeta ? localize(resMeta.titleEn, resMeta.titleAr) : resource.toUpperCase()}
+                            </div>
+                            {resMeta && (
+                              <div className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
+                                {localize(resMeta.summaryEn, resMeta.summaryAr)}
+                              </div>
                             )}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditCodes((prev) => {
+                                const next = new Set(prev);
+                                for (const p of perms) {
+                                  if (allSelected) next.delete(p.code);
+                                  else next.add(p.code);
+                                }
+                                return next;
+                              });
+                            }}
+                            className="shrink-0 rounded border px-2 py-0.5 text-[10px] font-semibold"
+                            style={{ borderColor: 'var(--color-border)' }}
+                          >
+                            {allSelected ? localize('Clear', 'مسح') : localize('Select All', 'تحديد الكل')}
+                          </button>
+                        </div>
+                        {perms.map((p) => {
+                          const pMeta = PERMISSION_GUIDE[p.code];
+                          return (
+                            <label key={p.id} className="flex items-start gap-2 text-xs cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={editCodes.has(p.code)}
+                                onChange={() => toggleEditPerm(p.code)}
+                                className="mt-0.5"
+                              />
+                              <span>
+                                <span className="font-semibold">
+                                  {pMeta ? localize(pMeta.titleEn, pMeta.titleAr) : p.code}
+                                </span>
+                                <span className="ms-1.5 font-mono text-[10px]" style={{ color: 'var(--color-muted)' }}>
+                                  ({p.code})
+                                </span>
+                                <span className="block text-[11px]" style={{ color: 'var(--color-muted)' }}>
+                                  {pMeta ? localize(pMeta.effectEn, pMeta.effectAr) : p.description}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -345,25 +429,45 @@ export function PermissionBuilderPanel({
               <span>{localize('Branch-scoped', 'مقيد بفرع')}</span>
             </label>
           </div>
-          <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto rounded-xl border p-3" style={{ borderColor: 'var(--color-border)' }}>
-            {permissions.map((p) => (
-              <label key={p.id} className="inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs cursor-pointer" style={{ borderColor: 'var(--color-border)' }}>
-                <input
-                  type="checkbox"
-                  checked={newRolePerms.has(p.code)}
-                  onChange={() => {
-                    setNewRolePerms((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(p.code)) next.delete(p.code);
-                      else next.add(p.code);
-                      return next;
-                    });
-                  }}
-                />
-                <KeyRound className="h-3 w-3" />
-                <span className="font-mono">{p.code}</span>
-              </label>
-            ))}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto rounded-xl border p-3" style={{ borderColor: 'var(--color-border)' }}>
+            {permissions.map((p) => {
+              const pMeta = PERMISSION_GUIDE[p.code];
+              return (
+                <label
+                  key={p.id}
+                  className="flex items-start gap-2 rounded-lg border px-2.5 py-1.5 text-xs cursor-pointer"
+                  style={{ borderColor: 'var(--color-border)' }}
+                >
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={newRolePerms.has(p.code)}
+                    onChange={() => {
+                      setNewRolePerms((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(p.code)) next.delete(p.code);
+                        else next.add(p.code);
+                        return next;
+                      });
+                    }}
+                  />
+                  <span>
+                    <span className="inline-flex items-center gap-1 font-semibold">
+                      <KeyRound className="h-3 w-3 shrink-0" />
+                      <span>{pMeta ? localize(pMeta.titleEn, pMeta.titleAr) : p.code}</span>
+                    </span>
+                    <span className="ms-1 font-mono text-[10px]" style={{ color: 'var(--color-muted)' }}>
+                      ({p.code})
+                    </span>
+                    {pMeta && (
+                      <span className="block text-[11px]" style={{ color: 'var(--color-muted)' }}>
+                        {localize(pMeta.effectEn, pMeta.effectAr)}
+                      </span>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
           </div>
           <button
             type="submit"

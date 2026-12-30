@@ -1,5 +1,6 @@
 import { Mail, MapPin, Phone, Clock } from 'lucide-react';
 import { useI18n } from '../../i18n';
+import { resolveApiUrl } from '../../lib/api';
 import { useTheme } from '../../lib/theme';
 
 export function Footer() {
@@ -66,7 +67,17 @@ export function Footer() {
         >
           {/* Identity */}
           <div className="space-y-2">
-            <h3 className="text-base font-bold">{brandName}</h3>
+            <div className="flex items-center gap-2.5">
+              {businessProfile?.logoFileId && (
+                <img
+                  src={resolveApiUrl(`/api/v1/files/${businessProfile.logoFileId}`)}
+                  alt={brandName}
+                  className="h-10 w-10 rounded-lg border bg-white p-0.5 object-contain shrink-0"
+                  style={{ borderColor: 'var(--color-border)' }}
+                />
+              )}
+              <h3 className="text-base font-bold">{brandName}</h3>
+            </div>
             {tagline && (
               <p className="text-sm leading-relaxed" style={{ color: 'var(--color-muted)' }}>
                 {tagline}

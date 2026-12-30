@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Barcode, CheckCircle2, MapPin, Package, ShoppingCart } from 'lucide-react';
 import { useI18n } from '../i18n';
-import { api, ApiClientError, type ProductDTO } from '../lib/api';
+import { api, ApiClientError, resolveApiUrl, type ProductDTO } from '../lib/api';
 import { useTheme } from '../lib/theme';
 
 export function ProductPage() {
@@ -105,6 +105,9 @@ export function ProductPage() {
   }
 
   const isTopGallery = tokens.productLayout === 'gallery_top';
+  const activeImageId =
+    activeVariant?.imageFileId ?? product.variants.find((v) => v.imageFileId)?.imageFileId ?? null;
+  const variantImages = product.variants.filter((v) => Boolean(v.imageFileId));
 
   return (
     <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -123,15 +126,48 @@ export function ProductPage() {
         }`}
       >
         {/* Visual Gallery Box */}
-        <div
-          className="theme-card flex min-h-[280px] sm:min-h-[360px] flex-col items-center justify-center rounded-2xl border p-8 text-center"
-          style={{ borderColor: 'var(--color-border)' }}
-        >
-          <Package className="h-20 w-20 mb-4" style={{ color: 'var(--color-primary)' }} />
-          <div className="text-sm font-bold">{localize(product.nameEn, product.nameAr)}</div>
-          {activeVariant && (
-            <div className="mt-1 text-xs font-mono" style={{ color: 'var(--color-muted)' }}>
-              {activeVariant.sku}
+        <div className="space-y-3">
+          <div
+            className="theme-card flex min-h-[280px] sm:min-h-[380px] flex-col items-center justify-center overflow-hidden rounded-2xl border text-center"
+            style={{ borderColor: 'var(--color-border)' }}
+          >
+            {activeImageId ? (
+              <img
+                src={resolveApiUrl(`/api/v1/files/${activeImageId}`)}
+                alt={localize(product.nameEn, product.nameAr)}
+                className="h-full max-h-[420px] w-full object-contain bg-white p-2"
+              />
+            ) : (
+              <div className="p-8">
+                <Package className="mx-auto h-20 w-20 mb-4" style={{ color: 'var(--color-primary)' }} />
+                <div className="text-sm font-bold">{localize(product.nameEn, product.nameAr)}</div>
+                {activeVariant && (
+                  <div className="mt-1 text-xs font-mono" style={{ color: 'var(--color-muted)' }}>
+                    {activeVariant.sku}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          {variantImages.length > 1 && (
+            <div className="flex flex-wrap gap-2">
+              {variantImages.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setSelectedVariantId(v.id)}
+                  className="h-16 w-16 overflow-hidden rounded-lg border bg-white p-0.5"
+                  style={{
+                    borderColor: v.id === activeVariant?.id ? 'var(--color-primary)' : 'var(--color-border)',
+                  }}
+                >
+                  <img
+                    src={resolveApiUrl(`/api/v1/files/${v.imageFileId}`)}
+                    alt={localize(v.titleEn, v.titleAr)}
+                    className="h-full w-full object-cover rounded"
+                  />
+                </button>
+              ))}
             </div>
           )}
         </div>

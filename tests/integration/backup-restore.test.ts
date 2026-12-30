@@ -61,7 +61,7 @@ describe('Integration: Backup & Restore CLI (VACUUM INTO, Tar Archive, SHA-256 M
     expect(fs.existsSync(archivePath)).toBe(true);
     expect(backup.manifest.formatVersion).toBe(1);
     expect(backup.manifest.dialect).toBe('sqlite');
-    expect(backup.manifest.appliedMigrations).toHaveLength(4);
+    expect(backup.manifest.appliedMigrations).toHaveLength(5);
     expect(backup.manifest.files.some((f) => f.archivePath === 'db/database.sqlite')).toBe(true);
     expect(
       backup.manifest.files.some(
@@ -80,7 +80,7 @@ describe('Integration: Backup & Restore CLI (VACUUM INTO, Tar Archive, SHA-256 M
     });
 
     expect(restored.restoredDbPath).toBe(path.resolve(targetDbPath));
-    expect(restored.appliedMigrationsCount).toBe(4);
+    expect(restored.appliedMigrationsCount).toBe(5);
     expect(restored.tableCount).toBeGreaterThanOrEqual(25);
     expect(restored.restoredFilesCount).toBe(backup.fileCount);
 

@@ -1,5 +1,5 @@
 import { nowIso } from '@ecommerce/shared';
-import type { DbClient } from './client.js';
+import type { DbClient, DbExecutor } from './client.js';
 import { SEED_IDS } from './seed.js';
 import { DEFAULT_THEME_TOKENS, type ThemeTokens } from '../services/theme.js';
 
@@ -127,6 +127,8 @@ export async function seedCatalog(db: DbClient): Promise<void> {
         );
       }
     }
+
+    await seedGeneralTradingCategoriesTx(tx, now);
 
     // 2. Products
     const products = [
@@ -649,5 +651,227 @@ export async function seedCatalog(db: DbClient): Promise<void> {
         );
       }
     }
+  });
+}
+
+const GENERAL_TRADING_CATEGORIES = [
+  {
+    id: '41000000-0000-4000-8000-000000000001',
+    parentSlug: null,
+    slug: 'food-groceries',
+    nameEn: 'Food & Groceries',
+    nameAr: 'المواد الغذائية والتموين',
+    descEn: 'Grains, rice, cooking oils, coffee, tea, canned goods, and spices.',
+    descAr: 'الأرز والحبوب، الزيوت والسمن، القهوة والشاي، المعلبات والبهارات.',
+    sortOrder: 10,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000002',
+    parentSlug: 'food-groceries',
+    slug: 'grains-rice',
+    nameEn: 'Rice, Grains & Pulses',
+    nameAr: 'الأرز والحبوب والبقوليات',
+    descEn: 'Basmati rice, flour, sugar, lentils, and dry staples.',
+    descAr: 'الأرز البسمتي، الدقيق، السكر، العدس والبقوليات الأساسية.',
+    sortOrder: 11,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000003',
+    parentSlug: 'food-groceries',
+    slug: 'oils-ghee',
+    nameEn: 'Cooking Oils & Ghee',
+    nameAr: 'الزيوت والسمن',
+    descEn: 'Olive oil, sunflower oil, corn oil, and pure ghee.',
+    descAr: 'زيت الزيتون، زيت دوار الشمس، زيت الذرة، والسمن الطبيعي.',
+    sortOrder: 12,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000004',
+    parentSlug: 'food-groceries',
+    slug: 'beverages-coffee',
+    nameEn: 'Coffee, Tea & Beverages',
+    nameAr: 'المشروبات والقهوة والشاي',
+    descEn: 'Yemeni coffee, tea blends, juices, and mineral water.',
+    descAr: 'البن اليمني، الشاي الفاخر، العصائر والمياه المعدنية.',
+    sortOrder: 13,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000005',
+    parentSlug: 'food-groceries',
+    slug: 'canned-spices',
+    nameEn: 'Canned Goods & Spices',
+    nameAr: 'المعلبات والبهارات',
+    descEn: 'Canned foods, honey, dates, and authentic Arabic spices.',
+    descAr: 'المعلبات الغذائية، العسل، التمور والبهارات العربية.',
+    sortOrder: 14,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000006',
+    parentSlug: null,
+    slug: 'building-hardware',
+    nameEn: 'Building Materials & Hardware',
+    nameAr: 'مواد البناء والعدد والأدوات',
+    descEn: 'Power tools, hand tools, plumbing, electrical supplies, and paints.',
+    descAr: 'العدد الكهربائية واليدوية، مستلزمات السباكة والكهرباء والدهانات.',
+    sortOrder: 20,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000007',
+    parentSlug: 'building-hardware',
+    slug: 'power-hand-tools',
+    nameEn: 'Power & Hand Tools',
+    nameAr: 'العدد اليدوية والكهربائية',
+    descEn: 'Drills, grinders, toolkits, and industrial hardware.',
+    descAr: 'الدريلات، الصواريخ، حقائب العدد ومستلزمات الورش.',
+    sortOrder: 21,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000008',
+    parentSlug: 'building-hardware',
+    slug: 'plumbing-electrical',
+    nameEn: 'Plumbing & Electrical',
+    nameAr: 'السباكة والكهرباء',
+    descEn: 'Cables, switches, solar accessories, pipes, and fittings.',
+    descAr: 'الأسلاك، المفاتيح، مستلزمات الطاقة الشمسية والسباكة.',
+    sortOrder: 22,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000009',
+    parentSlug: null,
+    slug: 'home-appliances',
+    nameEn: 'Home Appliances & Kitchen',
+    nameAr: 'الأجهزة المنزلية والمطبخ',
+    descEn: 'Refrigerators, washing machines, air conditioners, and kitchenware.',
+    descAr: 'الثلاجات، الغسالات، المكيفات، وأجهزة وأدوات المطبخ.',
+    sortOrder: 30,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000010',
+    parentSlug: 'home-appliances',
+    slug: 'kitchen-appliances',
+    nameEn: 'Kitchen Appliances',
+    nameAr: 'أجهزة المطبخ',
+    descEn: 'Blenders, ovens, air fryers, kettles, and cookware sets.',
+    descAr: 'الخلاطات، الأفران، القلايات الهوائية، وأطقم الطبخ.',
+    sortOrder: 31,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000011',
+    parentSlug: 'home-appliances',
+    slug: 'cooling-ac',
+    nameEn: 'Cooling & Air Conditioning',
+    nameAr: 'التبريد والتكييف',
+    descEn: 'Split ACs, desert coolers, fans, and refrigerators.',
+    descAr: 'مكيفات السبليت، المبردات، المراوح والثلاجات.',
+    sortOrder: 32,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000012',
+    parentSlug: null,
+    slug: 'perfumes-beauty',
+    nameEn: 'Perfumes & Personal Care',
+    nameAr: 'العطور ومستحضرات التجميل',
+    descEn: 'Oriental oud, luxury perfumes, skincare, and personal care.',
+    descAr: 'العود والعطور الشرقية، العناية بالبشرة ومستحضرات التجميل.',
+    sortOrder: 40,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000013',
+    parentSlug: 'perfumes-beauty',
+    slug: 'perfumes-oud',
+    nameEn: 'Perfumes & Oud',
+    nameAr: 'العطور الشرقية والعود',
+    descEn: 'Authentic oud, bakhoor, and designer fragrances.',
+    descAr: 'العود الأصلي، البخور والعطور الفاخرة.',
+    sortOrder: 41,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000014',
+    parentSlug: 'perfumes-beauty',
+    slug: 'personal-care',
+    nameEn: 'Personal Care & Beauty',
+    nameAr: 'العناية الشخصية والتجميل',
+    descEn: 'Skincare, haircare, grooming kits, and cosmetics.',
+    descAr: 'العناية بالبشرة والشعر، وأدوات العناية الشخصية.',
+    sortOrder: 42,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000015',
+    parentSlug: null,
+    slug: 'furniture-decor',
+    nameEn: 'Furniture & Home Decor',
+    nameAr: 'الأثاث والمفروشات',
+    descEn: 'Living room sets, carpets, bedding, curtains, and lighting.',
+    descAr: 'أثاث المجالس، السجاد، المفارش، الستائر والإضاءة.',
+    sortOrder: 50,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000016',
+    parentSlug: null,
+    slug: 'detergents-household',
+    nameEn: 'Detergents & Household',
+    nameAr: 'المنظفات ومستلزمات المنزل',
+    descEn: 'Laundry detergents, disinfectants, paper products, and storage.',
+    descAr: 'مساحيق الغسيل، المعقمات، الورقيات وأدوات التنظيف.',
+    sortOrder: 60,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000017',
+    parentSlug: null,
+    slug: 'stationery-office',
+    nameEn: 'Stationery & Office Supplies',
+    nameAr: 'القرطاسية والمستلزمات المكتبية',
+    descEn: 'School supplies, office paper, printers, and desks.',
+    descAr: 'الأدوات المدرسية، الورق المكتبي، الطابعات والمكاتب.',
+    sortOrder: 70,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000018',
+    parentSlug: null,
+    slug: 'auto-parts',
+    nameEn: 'Auto Parts & Accessories',
+    nameAr: 'قطع الغيار ومستلزمات السيارات',
+    descEn: 'Motor oils, batteries, tires, filters, and car care.',
+    descAr: 'زيوت المحركات، البطاريات، الإطارات، الفلاتر والعناية بالسيارات.',
+    sortOrder: 80,
+  },
+  {
+    id: '41000000-0000-4000-8000-000000000019',
+    parentSlug: null,
+    slug: 'baby-toys',
+    nameEn: 'Baby Care & Toys',
+    nameAr: 'مستلزمات الأطفال والألعاب',
+    descEn: 'Baby gear, diapers, kids clothing, and educational toys.',
+    descAr: 'مستلزمات الرضع، الحفاضات، ملابس الأطفال والألعاب التعليمية.',
+    sortOrder: 90,
+  },
+] as const;
+
+async function seedGeneralTradingCategoriesTx(tx: DbExecutor, now: string): Promise<void> {
+  const idBySlug = new Map<string, string>();
+  const existingRows = await tx.query<{ id: string; slug: string }>('SELECT id, slug FROM categories');
+  for (const r of existingRows) {
+    idBySlug.set(r.slug, r.id);
+  }
+
+  for (const c of GENERAL_TRADING_CATEGORIES) {
+    if (idBySlug.has(c.slug)) continue;
+    const parentId = c.parentSlug ? (idBySlug.get(c.parentSlug) ?? null) : null;
+    await tx.run(
+      `INSERT INTO categories (
+        id, parent_id, slug, name_en, name_ar, description_en, description_ar,
+        image_file_id, sort_order, is_active, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
+      ON CONFLICT (slug) DO NOTHING`,
+      [c.id, parentId, c.slug, c.nameEn, c.nameAr, c.descEn, c.descAr, c.sortOrder, true, now, now]
+    );
+    idBySlug.set(c.slug, c.id);
+  }
+}
+
+export async function seedGeneralTradingCategories(db: DbClient): Promise<void> {
+  const now = nowIso();
+  await db.transaction(async (tx) => {
+    await seedGeneralTradingCategoriesTx(tx, now);
   });
 }

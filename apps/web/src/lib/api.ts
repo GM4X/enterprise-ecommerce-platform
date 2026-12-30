@@ -231,8 +231,23 @@ const API_BASE = (
 ).replace(/\/+$/, '');
 let cachedCsrfToken: string | null = null;
 
-function resolveApiUrl(path: string): string {
+export function resolveApiUrl(path: string): string {
   return path.startsWith('http://') || path.startsWith('https://') ? path : `${API_BASE}${path}`;
+}
+
+export async function uploadMediaFile(
+  file: File,
+  category: 'logo' | 'product' | 'banner' | 'qr'
+): Promise<{ fileId: string; url: string; mimeType: string; sizeBytes: number }> {
+  const formData = new FormData();
+  formData.append('file', file);
+  return apiFetch<{ fileId: string; url: string; mimeType: string; sizeBytes: number }>(
+    `/api/v1/files/upload?category=${encodeURIComponent(category)}`,
+    {
+      method: 'POST',
+      body: formData,
+    }
+  );
 }
 
 export function setCsrfTokenCache(token: string | null): void {

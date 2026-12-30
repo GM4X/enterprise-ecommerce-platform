@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FileCheck2, KeyRound, Lock, MonitorSmartphone, Shield, Users } from 'lucide-react';
 import { apiFetch, type BranchDTO } from '../lib/api';
@@ -102,17 +102,29 @@ export function SuperAdminPage() {
     );
   }
 
-  const tabs: Array<{
+  const allTabs: Array<{
     key: SuperAdminTab;
     labelEn: string;
     labelAr: string;
+    perms: string[];
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { key: 'permissions', labelEn: 'Permission Builder & Roles', labelAr: 'منشئ الصلاحيات والأدوار', icon: KeyRound },
-    { key: 'users', labelEn: 'Users, Suspension & Impersonation', labelAr: 'المستخدمون والتعليق والانتحال', icon: Users },
-    { key: 'sessions', labelEn: 'Live Sessions Dashboard', labelAr: 'إدارة الجلسات النشطة', icon: MonitorSmartphone },
-    { key: 'audit', labelEn: 'Immutable Audit Log', labelAr: 'سجل التدقيق غير القابل للتعديل', icon: FileCheck2 },
+    { key: 'permissions', labelEn: 'Permission Builder & Roles', labelAr: 'منشئ الصلاحيات والأدوار', perms: ['rbac:manage', 'roles:read', 'roles:write', 'permissions:read', 'permissions:assign'], icon: KeyRound },
+    { key: 'users', labelEn: 'Users, Suspension & Impersonation', labelAr: 'المستخدمون والتعليق والانتحال', perms: ['users:read', 'users:write', 'users:suspend', 'impersonation:start'], icon: Users },
+    { key: 'sessions', labelEn: 'Live Sessions Dashboard', labelAr: 'إدارة الجلسات النشطة', perms: ['sessions:read', 'sessions:revoke'], icon: MonitorSmartphone },
+    { key: 'audit', labelEn: 'Immutable Audit Log', labelAr: 'سجل التدقيق غير القابل للتعديل', perms: ['audit:read'], icon: FileCheck2 },
   ];
+
+  const allowedTabs = useMemo(
+    () => allTabs.filter((t) => t.perms.some((p) => hasPermission(p))),
+    [hasPermission]
+  );
+
+  useEffect(() => {
+    if (allowedTabs.length > 0 && !allowedTabs.some((t) => t.key === activeTab)) {
+      setActiveTab(allowedTabs[0]!.key);
+    }
+  }, [allowedTabs, activeTab]);
 
   const effectiveBranches = branches.length > 0 ? branches : bootstrapBranches;
 
@@ -141,7 +153,7 @@ export function SuperAdminPage() {
       </div>
 
       <div className="flex flex-wrap gap-2 border-b pb-3" style={{ borderColor: 'var(--color-border)' }}>
-        {tabs.map((tab) => {
+        {allowedTabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.key;
           return (

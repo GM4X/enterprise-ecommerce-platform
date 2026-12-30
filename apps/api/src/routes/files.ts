@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { AppError, ErrorCodes, type FileCategory } from '@ecommerce/shared';
-import { assertAuthenticated } from '../security/rbac.js';
+import { AppError, ErrorCodes, nowIso, type FileCategory } from '@ecommerce/shared';
+import { assertAnyPermission, assertAuthenticated } from '../security/rbac.js';
+import { validateUploadBuffer } from '../security/upload-validator.js';
 
 interface UploadedFileRow {
   id: string;
@@ -23,7 +24,89 @@ function safeTokenCompare(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+const ALLOWED_UPLOAD_CATEGORIES = new Set<FileCategory>([
+  'logo',
+  'product',
+  'banner',
+  'qr',
+  'receipt',
+  'pod',
+]);
+
+const PUBLIC_MEDIA_CATEGORIES = new Set<FileCategory>(['logo', 'product', 'banner', 'qr']);
+
 export async function filesRoutes(app: FastifyInstance): Promise<void> {
+  app.post<{
+    Querystring: { category?: string };
+  }>('/api/v1/files/upload', async (request, reply) => {
+    const auth = assertAuthenticated(request.auth);
+    const rawCat = (request.query.category ?? 'product').trim() as FileCategory;
+    if (!ALLOWED_UPLOAD_CATEGORIES.has(rawCat)) {
+      throw new AppError(400, ErrorCodes.VALIDATION_ERROR, 'Invalid file category');
+    }
+
+    if (PUBLIC_MEDIA_CATEGORIES.has(rawCat)) {
+      assertAnyPermission(request.auth, [
+        'business:write',
+        'catalog:write',
+        'banners:write',
+        'themes:write',
+        'payments:configure',
+        'files:upload',
+      ]);
+    } else {
+      assertAnyPermission(request.auth, ['files:upload', 'courier:self', 'orders:manage']);
+    }
+
+    const filePart = await request.file();
+    if (!filePart) {
+      throw new AppError(400, ErrorCodes.VALIDATION_ERROR, 'Multipart file field is required');
+    }
+
+    const buffer = await filePart.toBuffer();
+    const validated = validateUploadBuffer({
+      buffer,
+      declaredMimeType: filePart.mimetype,
+      originalFilename: filePart.filename || `${rawCat}.png`,
+      category: rawCat,
+    });
+
+    const stored = await app.storage.putObject({
+      category: rawCat,
+      extension: validated.extension,
+      buffer,
+    });
+
+    const fileId = crypto.randomUUID();
+    const isPublic = PUBLIC_MEDIA_CATEGORIES.has(rawCat);
+    await app.db.run(
+      `INSERT INTO uploaded_files (
+        id, storage_key, category, original_filename, mime_type,
+        size_bytes, sha256_hex, uploaded_by, is_public, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        fileId,
+        stored.storageKey,
+        rawCat,
+        validated.sanitizedFilename,
+        validated.mimeType,
+        validated.sizeBytes,
+        validated.sha256Hex,
+        auth.user.id,
+        isPublic,
+        nowIso(),
+      ]
+    );
+
+    return reply.status(201).send({
+      fileId,
+      url: `/api/v1/files/${fileId}`,
+      mimeType: validated.mimeType,
+      sizeBytes: validated.sizeBytes,
+      category: rawCat,
+    });
+  });
+
   app.get<{
     Params: { id: string };
     Querystring: { orderNumber?: string; token?: string };

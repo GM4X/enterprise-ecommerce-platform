@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
+import { resolveApiUrl } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useTheme } from '../../lib/theme';
 
@@ -51,7 +52,8 @@ export function Header() {
   };
 
   const canSeeAdmin =
-    hasAnyRole([
+    !hasAnyRole(['courier']) &&
+    (hasAnyRole([
       'store_owner',
       'branch_manager',
       'finance_verifier',
@@ -59,18 +61,26 @@ export function Header() {
       'support_agent',
       'super_admin',
     ]) ||
-    hasPermission('reports:read') ||
-    hasPermission('business:read') ||
-    hasPermission('catalog:write') ||
-    hasPermission('payments:verify') ||
-    hasPermission('orders:manage');
+      hasPermission('reports:read') ||
+      hasPermission('business:read') ||
+      hasPermission('branches:read') ||
+      hasPermission('themes:read') ||
+      hasPermission('catalog:read') ||
+      hasPermission('inventory:read') ||
+      hasPermission('orders:manage') ||
+      hasPermission('payments:read') ||
+      hasPermission('delivery:read') ||
+      hasPermission('promotions:read'));
   const canSeeSuperAdmin =
     hasPermission('rbac:manage') ||
     hasPermission('roles:read') ||
+    hasPermission('users:read') ||
     hasPermission('sessions:read') ||
     hasPermission('audit:read') ||
+    hasPermission('impersonation:start') ||
     hasAnyRole(['super_admin']);
-  const canSeeCourier = hasPermission('courier:self') || hasAnyRole(['courier']);
+  const canSeeCourier =
+    hasAnyRole(['courier']) || (hasPermission('courier:self') && !hasAnyRole(['super_admin']));
 
   const layout = tokens.headerLayout;
 
@@ -129,16 +139,32 @@ export function Header() {
             }`}
             style={{ color: 'var(--color-text)' }}
           >
-            <span
-              className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center text-white"
-              style={{
-                backgroundColor: 'var(--color-primary)',
-                borderRadius: 'var(--radius-btn)',
-              }}
-            >
-              <Store className="h-4 w-4 sm:h-5 sm:w-5" />
-            </span>
-            <span className="min-w-0 text-sm sm:text-lg font-extrabold truncate sm:max-w-xs">
+            {businessProfile?.logoFileId ? (
+              <span
+                className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center overflow-hidden border bg-white p-0.5"
+                style={{
+                  borderColor: 'var(--color-border)',
+                  borderRadius: 'var(--radius-btn)',
+                }}
+              >
+                <img
+                  src={resolveApiUrl(`/api/v1/files/${businessProfile.logoFileId}`)}
+                  alt={brandName}
+                  className="h-full w-full object-contain"
+                />
+              </span>
+            ) : (
+              <span
+                className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center text-white"
+                style={{
+                  backgroundColor: 'var(--color-primary)',
+                  borderRadius: 'var(--radius-btn)',
+                }}
+              >
+                <Store className="h-4 w-4 sm:h-5 sm:w-5" />
+              </span>
+            )}
+            <span className="min-w-0 text-sm sm:text-base font-extrabold truncate max-w-[170px] sm:max-w-[240px]">
               {brandName}
             </span>
           </Link>

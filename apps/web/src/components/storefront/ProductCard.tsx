@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Package } from 'lucide-react';
 import { useI18n } from '../../i18n';
-import type { ProductDTO } from '../../lib/api';
+import { resolveApiUrl, type ProductDTO } from '../../lib/api';
 import { useTheme } from '../../lib/theme';
 
 interface ProductCardProps {
@@ -14,6 +14,8 @@ export function ProductCard({ product }: ProductCardProps) {
   const currency = businessProfile?.defaultCurrency ?? 'USD';
 
   const firstVariant = product.variants[0];
+  const imageFileId =
+    firstVariant?.imageFileId ?? product.variants.find((v) => v.imageFileId)?.imageFileId ?? null;
   const priceMinor = firstVariant ? firstVariant.priceMinor : product.minPriceMinor;
   const compareMinor = firstVariant?.compareAtPriceMinor ?? null;
 
@@ -40,21 +42,30 @@ export function ProductCard({ product }: ProductCardProps) {
       }}
     >
       <div className="space-y-3">
-        {/* Visual placeholder / product badge */}
+        {/* Product image or visual placeholder */}
         <Link
           to={`/products/${product.slug}`}
-          className="flex h-40 items-center justify-center rounded-lg border"
+          className="flex h-44 items-center justify-center overflow-hidden rounded-lg border"
           style={{
             backgroundColor: 'var(--color-bg)',
             borderColor: 'var(--color-border)',
           }}
         >
-          <div className="text-center space-y-1 px-3">
-            <Package className="mx-auto h-10 w-10" style={{ color: 'var(--color-primary)' }} />
-            <div className="text-[11px] font-mono" style={{ color: 'var(--color-muted)' }}>
-              {firstVariant?.sku ?? product.baseSku}
+          {imageFileId ? (
+            <img
+              src={resolveApiUrl(`/api/v1/files/${imageFileId}`)}
+              alt={localize(product.nameEn, product.nameAr)}
+              className="h-full w-full object-cover"
+              loading="lazy"
+            />
+          ) : (
+            <div className="text-center space-y-1 px-3">
+              <Package className="mx-auto h-10 w-10" style={{ color: 'var(--color-primary)' }} />
+              <div className="text-[11px] font-mono" style={{ color: 'var(--color-muted)' }}>
+                {firstVariant?.sku ?? product.baseSku}
+              </div>
             </div>
-          </div>
+          )}
         </Link>
 
         <div className="space-y-1">
