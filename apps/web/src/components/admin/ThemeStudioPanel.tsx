@@ -152,6 +152,8 @@ const PALETTE_PRESETS: Array<{
 export function ThemeStudioPanel() {
   const { localize } = useI18n();
   const { hasPermission } = useAuth();
+  const canReadThemes = hasPermission('themes:read');
+  const canReadBanners = hasPermission('banners:read');
   const canWriteTheme = hasPermission('themes:write');
   const canPublishTheme = hasPermission('themes:publish');
   const canWriteBanners = hasPermission('banners:write');
@@ -200,10 +202,12 @@ export function ThemeStudioPanel() {
     setIsForbidden(false);
     try {
       const [themesRes, bannersRes] = await Promise.all([
-        apiFetch<{ themes: ThemeConfig[] }>('/api/v1/admin/themes'),
-        apiFetch<{ banners: BannerDTO[] }>('/api/v1/admin/banners').catch(() => ({
-          banners: [] as BannerDTO[],
-        })),
+        canReadThemes
+          ? apiFetch<{ themes: ThemeConfig[] }>('/api/v1/admin/themes')
+          : Promise.resolve({ themes: [] as ThemeConfig[] }),
+        canReadBanners
+          ? apiFetch<{ banners: BannerDTO[] }>('/api/v1/admin/banners')
+          : Promise.resolve({ banners: [] as BannerDTO[] }),
       ]);
       setThemes(themesRes.themes);
       setBanners(bannersRes.banners);
@@ -228,7 +232,7 @@ export function ThemeStudioPanel() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canReadThemes, canReadBanners]);
 
   useEffect(() => {
     void load();
@@ -479,8 +483,9 @@ export function ThemeStudioPanel() {
     <div className="space-y-5">
       <StatusAlert error={error} success={success} isForbidden={isForbidden} onDismiss={() => { setError(null); setSuccess(null); }} />
 
-      <PanelCard
-        title={localize('Theme Studio (Draft, Preview, Publish & Rollback)', 'استوديو القوالب (مسودة، معاينة، نشر، وتراجع)')}
+      {canReadThemes && (
+        <PanelCard
+          title={localize('Theme Studio (Draft, Preview, Publish & Rollback)', 'استوديو القوالب (مسودة، معاينة، نشر، وتراجع)')}
         actions={
           selectedTheme && (
             <div className="flex flex-wrap items-center gap-2">
@@ -1032,9 +1037,11 @@ export function ThemeStudioPanel() {
           </div>
         )}
       </PanelCard>
+      )}
 
       {/* Banners Manager */}
-      <PanelCard title={localize('Storefront Banners & Campaign Images', 'إدارة البنرات الترويجية وصور الحملات')}>
+      {canReadBanners && (
+        <PanelCard title={localize('Storefront Banners & Campaign Images', 'إدارة البنرات الترويجية وصور الحملات')}>
         <div className="space-y-2">
           {banners.map((b) => (
             <div
@@ -1231,6 +1238,7 @@ export function ThemeStudioPanel() {
           </form>
         )}
       </PanelCard>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { MapPin, Package, Plus, ShieldCheck, Trash2, User } from 'lucide-react';
+import { MapPin, Package, Plus, Trash2, User } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { apiFetch, ApiClientError, type CustomerAddressDTO } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -26,7 +26,6 @@ export function AccountPage() {
   const [tab, setTab] = useState<'profile' | 'addresses' | 'orders'>('profile');
   const [addresses, setAddresses] = useState<CustomerAddressDTO[]>([]);
   const [orders, setOrders] = useState<CustomerOrderSummary[]>([]);
-  const [showMfaSetup, setShowMfaSetup] = useState(false);
 
   const [form, setForm] = useState({
     label: '',
@@ -208,30 +207,7 @@ export function AccountPage() {
                 ))}
               </div>
             </div>
-            <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-3 border-t" style={{ borderColor: 'var(--color-border)' }}>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5" style={{ color: user.mfaEnabled ? '#059669' : 'var(--color-muted)' }} />
-                <span>
-                  {t.account.mfaStatus}:{' '}
-                  <strong>{user.mfaEnabled ? t.account.mfaEnabled : t.account.mfaDisabled}</strong>
-                </span>
-              </div>
-              {!user.mfaEnabled && !showMfaSetup && (
-                <button
-                  type="button"
-                  onClick={() => setShowMfaSetup(true)}
-                  className="theme-btn px-4 py-1.5 text-xs font-semibold text-white"
-                  style={{ backgroundColor: 'var(--color-primary)' }}
-                >
-                  {t.account.enableMfaBtn}
-                </button>
-              )}
-            </div>
           </div>
-
-          {showMfaSetup && !user.mfaEnabled && (
-            <MfaGateCard onDone={() => setShowMfaSetup(false)} onCancel={() => setShowMfaSetup(false)} />
-          )}
         </div>
       )}
 

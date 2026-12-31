@@ -329,26 +329,28 @@ export function PaymentsQueuePanel() {
                     className="rounded-lg border px-3 py-1.5 text-xs"
                     style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border)' }}
                   />
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      data-testid={`approve-payment-${entry.txId}`}
-                      onClick={() => void handleVerify(entry.txId, 'approve')}
-                      className="theme-btn inline-flex items-center gap-1 bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      {localize('Approve', 'اعتماد')}
-                    </button>
-                    <button
-                      type="button"
-                      data-testid={`decline-payment-${entry.txId}`}
-                      onClick={() => void handleVerify(entry.txId, 'decline')}
-                      className="theme-btn inline-flex items-center gap-1 bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      {localize('Decline', 'رفض')}
-                    </button>
-                  </div>
+                  {hasPermission('payments:verify') && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid={`approve-payment-${entry.txId}`}
+                        onClick={() => void handleVerify(entry.txId, 'approve')}
+                        className="theme-btn inline-flex items-center gap-1 bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        {localize('Approve', 'اعتماد')}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`decline-payment-${entry.txId}`}
+                        onClick={() => void handleVerify(entry.txId, 'decline')}
+                        className="theme-btn inline-flex items-center gap-1 bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        {localize('Decline', 'رفض')}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}

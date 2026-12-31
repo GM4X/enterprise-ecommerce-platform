@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Truck } from 'lucide-react';
 import { apiFetch, type BranchDTO } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { useI18n } from '../../i18n';
 import { formatApiError, PanelCard, StatusAlert } from './AdminUiShared';
 
@@ -70,6 +71,13 @@ const ORDER_STATUSES = [
 
 export function OrdersCouriersPanel({ branches }: { branches: BranchDTO[] }) {
   const { localize, formatPrice } = useI18n();
+  const { hasPermission } = useAuth();
+  const canReadOrders = hasPermission('orders:read');
+  const canManageOrders = hasPermission('orders:manage');
+  const canReadCouriers = hasPermission('couriers:read');
+  const canAssignCouriers = hasPermission('couriers:assign');
+  const canReadReturns = hasPermission('returns:read');
+  const canApproveReturns = hasPermission('returns:approve');
   const [orders, setOrders] = useState<AdminOrderRow[]>([]);
   const [couriers, setCouriers] = useState<AdminCourierRow[]>([]);
   const [returns, setReturns] = useState<AdminReturnRow[]>([]);
@@ -88,9 +96,15 @@ export function OrdersCouriersPanel({ branches }: { branches: BranchDTO[] }) {
     try {
       const qs = branchFilter ? `?branchId=${encodeURIComponent(branchFilter)}` : '';
       const [ordRes, courRes, retRes] = await Promise.all([
-        apiFetch<{ orders?: AdminOrderRow[]; items?: AdminOrderRow[] }>(`/api/v1/admin/orders${qs}`),
-        apiFetch<{ couriers?: AdminCourierRow[]; items?: AdminCourierRow[] }>(`/api/v1/admin/couriers${qs}`).catch(() => ({ couriers: [] as AdminCourierRow[], items: undefined })),
-        apiFetch<{ returns?: AdminReturnRow[]; items?: AdminReturnRow[] }>('/api/v1/admin/returns').catch(() => ({ returns: [] as AdminReturnRow[], items: undefined })),
+        canReadOrders
+          ? apiFetch<{ orders?: AdminOrderRow[]; items?: AdminOrderRow[] }>(`/api/v1/admin/orders${qs}`)
+          : Promise.resolve({ orders: [] as AdminOrderRow[], items: undefined }),
+        canReadCouriers
+          ? apiFetch<{ couriers?: AdminCourierRow[]; items?: AdminCourierRow[] }>(`/api/v1/admin/couriers${qs}`).catch(() => ({ couriers: [] as AdminCourierRow[], items: undefined }))
+          : Promise.resolve({ couriers: [] as AdminCourierRow[], items: undefined }),
+        canReadReturns
+          ? apiFetch<{ returns?: AdminReturnRow[]; items?: AdminReturnRow[] }>('/api/v1/admin/returns').catch(() => ({ returns: [] as AdminReturnRow[], items: undefined }))
+          : Promise.resolve({ returns: [] as AdminReturnRow[], items: undefined }),
       ]);
       setOrders(ordRes.orders ?? ordRes.items ?? []);
       setCouriers(courRes.couriers ?? courRes.items ?? []);
@@ -102,7 +116,7 @@ export function OrdersCouriersPanel({ branches }: { branches: BranchDTO[] }) {
     } finally {
       setLoading(false);
     }
-  }, [branchFilter, localize]);
+  }, [branchFilter, canReadOrders, canReadCouriers, canReadReturns, localize]);
 
   useEffect(() => {
     void load();
@@ -205,8 +219,8 @@ export function OrdersCouriersPanel({ branches }: { branches: BranchDTO[] }) {
                   <th className="py-2 pe-3">{localize('Order #', 'رقم الطلب')}</th>
                   <th className="py-2 px-2">{localize('Order / Payment / Delivery', 'الحالات')}</th>
                   <th className="py-2 px-2">{localize('Total', 'الإجمالي')}</th>
-                  <th className="py-2 px-2">{localize('Transition Status', 'تغيير الحالة')}</th>
-                  <th className="py-2 ps-2">{localize('Assign Courier', 'تعيين مندوب')}</th>
+                  {canManageOrders && <th className="py-2 px-2">{localize('Transition Status', 'تغيير الحالة')}</th>}
+                  {canAssignCouriers && <th className="py-2 ps-2">{localize('Assign Courier', 'تعيين مندوب')}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -229,57 +243,61 @@ export function OrdersCouriersPanel({ branches }: { branches: BranchDTO[] }) {
                         </div>
                       </td>
                       <td className="py-2.5 px-2 font-semibold">{formatPrice(total, o.currency ?? 'USD')}</td>
-                      <td className="py-2.5 px-2">
-                        <div className="flex items-center gap-1.5">
-                          <select
-                            value={chosenStatus}
-                            onChange={(e) => setNextStatusByOrder({ ...nextStatusByOrder, [o.id]: e.target.value })}
-                            className="rounded border px-2 py-1 text-xs"
-                            style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border)' }}
-                          >
-                            {ORDER_STATUSES.map((s) => (
-                              <option key={s} value={s}>{s}</option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            onClick={() => void handleTransitionStatus(o.id, chosenStatus)}
-                            className="theme-btn border px-2.5 py-1 text-xs font-semibold"
-                            style={{ borderColor: 'var(--color-border)' }}
-                          >
-                            {localize('Apply', 'تطبيق')}
-                          </button>
-                        </div>
-                      </td>
-                      <td className="py-2.5 ps-2">
-                        {couriers.length > 0 ? (
+                      {canManageOrders && (
+                        <td className="py-2.5 px-2">
                           <div className="flex items-center gap-1.5">
                             <select
-                              value={chosenCourier}
-                              onChange={(e) => setSelectedCourierByOrder({ ...selectedCourierByOrder, [o.id]: e.target.value })}
+                              value={chosenStatus}
+                              onChange={(e) => setNextStatusByOrder({ ...nextStatusByOrder, [o.id]: e.target.value })}
                               className="rounded border px-2 py-1 text-xs"
                               style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border)' }}
                             >
-                              {couriers.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {c.fullName ?? c.full_name ?? c.id} ({c.vehicleType ?? c.vehicle_type ?? ''})
-                                </option>
+                              {ORDER_STATUSES.map((s) => (
+                                <option key={s} value={s}>{s}</option>
                               ))}
                             </select>
                             <button
                               type="button"
-                              onClick={() => void handleAssignCourier(o.id)}
-                              className="theme-btn inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-white"
-                              style={{ backgroundColor: 'var(--color-primary)' }}
+                              onClick={() => void handleTransitionStatus(o.id, chosenStatus)}
+                              className="theme-btn border px-2.5 py-1 text-xs font-semibold"
+                              style={{ borderColor: 'var(--color-border)' }}
                             >
-                              <Truck className="h-3 w-3" />
-                              {localize('Assign', 'تعيين')}
+                              {localize('Apply', 'تطبيق')}
                             </button>
                           </div>
-                        ) : (
-                          <span className="text-xs" style={{ color: 'var(--color-muted)' }}>—</span>
-                        )}
-                      </td>
+                        </td>
+                      )}
+                      {canAssignCouriers && (
+                        <td className="py-2.5 ps-2">
+                          {couriers.length > 0 ? (
+                            <div className="flex items-center gap-1.5">
+                              <select
+                                value={chosenCourier}
+                                onChange={(e) => setSelectedCourierByOrder({ ...selectedCourierByOrder, [o.id]: e.target.value })}
+                                className="rounded border px-2 py-1 text-xs"
+                                style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border)' }}
+                              >
+                                {couriers.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.fullName ?? c.full_name ?? c.id} ({c.vehicleType ?? c.vehicle_type ?? ''})
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() => void handleAssignCourier(o.id)}
+                                className="theme-btn inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-white"
+                                style={{ backgroundColor: 'var(--color-primary)' }}
+                              >
+                                <Truck className="h-3 w-3" />
+                                {localize('Assign', 'تعيين')}
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-xs" style={{ color: 'var(--color-muted)' }}>—</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -300,22 +318,24 @@ export function OrdersCouriersPanel({ branches }: { branches: BranchDTO[] }) {
                   </div>
                   <div className="text-xs" style={{ color: 'var(--color-muted)' }}>{r.reason}</div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleReturnDecision(r.id, 'approved')}
-                    className="theme-btn bg-emerald-600 px-3 py-1 text-xs font-semibold text-white"
-                  >
-                    {localize('Approve', 'موافقة')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleReturnDecision(r.id, 'rejected')}
-                    className="theme-btn bg-red-600 px-3 py-1 text-xs font-semibold text-white"
-                  >
-                    {localize('Reject', 'رفض')}
-                  </button>
-                </div>
+                {canApproveReturns && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleReturnDecision(r.id, 'approved')}
+                      className="theme-btn bg-emerald-600 px-3 py-1 text-xs font-semibold text-white"
+                    >
+                      {localize('Approve', 'موافقة')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleReturnDecision(r.id, 'rejected')}
+                      className="theme-btn bg-red-600 px-3 py-1 text-xs font-semibold text-white"
+                    >
+                      {localize('Reject', 'رفض')}
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>

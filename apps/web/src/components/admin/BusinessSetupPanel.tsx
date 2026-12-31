@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ImagePlus, Save, Trash2 } from 'lucide-react';
 import { apiFetch, resolveApiUrl, uploadMediaFile, type BusinessProfileDTO } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { useTheme } from '../../lib/theme';
 import { useI18n } from '../../i18n';
 import { formatApiError, PanelCard, StatusAlert } from './AdminUiShared';
 
 export function BusinessSetupPanel() {
   const { localize } = useI18n();
+  const { hasPermission } = useAuth();
+  const canWriteBusiness = hasPermission('business:write');
   const { reloadBootstrap } = useTheme();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -204,41 +207,43 @@ export function BusinessSetupPanel() {
                   <div className="text-xs font-bold">
                     {localize('Company Logo (Header & Footer)', 'شعار الشركة (الرأس والتذييل)')}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label
-                      className="theme-btn inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white"
-                      style={{ backgroundColor: 'var(--color-primary)' }}
-                    >
-                      <ImagePlus className="h-3.5 w-3.5" />
-                      <span>
-                        {uploadingField === 'logo'
-                          ? localize('Uploading...', 'جارٍ الرفع...')
-                          : localize('Upload Logo', 'رفع الشعار')}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        className="hidden"
-                        disabled={uploadingField !== null}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0] ?? null;
-                          e.target.value = '';
-                          void handleUploadBrandImage('logo', file);
-                        }}
-                      />
-                    </label>
-                    {form.logoFileId && (
-                      <button
-                        type="button"
-                        onClick={() => setForm((prev) => ({ ...prev, logoFileId: null }))}
-                        className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs text-red-600"
-                        style={{ borderColor: 'var(--color-border)' }}
+                  {canWriteBusiness && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label
+                        className="theme-btn inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white"
+                        style={{ backgroundColor: 'var(--color-primary)' }}
                       >
-                        <Trash2 className="h-3 w-3" />
-                        {localize('Remove', 'إزالة')}
-                      </button>
-                    )}
-                  </div>
+                        <ImagePlus className="h-3.5 w-3.5" />
+                        <span>
+                          {uploadingField === 'logo'
+                            ? localize('Uploading...', 'جارٍ الرفع...')
+                            : localize('Upload Logo', 'رفع الشعار')}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          disabled={uploadingField !== null}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0] ?? null;
+                            e.target.value = '';
+                            void handleUploadBrandImage('logo', file);
+                          }}
+                        />
+                      </label>
+                      {form.logoFileId && (
+                        <button
+                          type="button"
+                          onClick={() => setForm((prev) => ({ ...prev, logoFileId: null }))}
+                          className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs text-red-600"
+                          style={{ borderColor: 'var(--color-border)' }}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          {localize('Remove', 'إزالة')}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -261,41 +266,43 @@ export function BusinessSetupPanel() {
                   <div className="text-xs font-bold">
                     {localize('Site Icon / Favicon', 'أيقونة الموقع (Favicon)')}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label
-                      className="theme-btn inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-xs font-semibold"
-                      style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface)' }}
-                    >
-                      <ImagePlus className="h-3.5 w-3.5" />
-                      <span>
-                        {uploadingField === 'favicon'
-                          ? localize('Uploading...', 'جارٍ الرفع...')
-                          : localize('Upload Icon', 'رفع الأيقونة')}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        className="hidden"
-                        disabled={uploadingField !== null}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0] ?? null;
-                          e.target.value = '';
-                          void handleUploadBrandImage('favicon', file);
-                        }}
-                      />
-                    </label>
-                    {form.faviconFileId && (
-                      <button
-                        type="button"
-                        onClick={() => setForm((prev) => ({ ...prev, faviconFileId: null }))}
-                        className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs text-red-600"
-                        style={{ borderColor: 'var(--color-border)' }}
+                  {canWriteBusiness && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label
+                        className="theme-btn inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-xs font-semibold"
+                        style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface)' }}
                       >
-                        <Trash2 className="h-3 w-3" />
-                        {localize('Remove', 'إزالة')}
-                      </button>
-                    )}
-                  </div>
+                        <ImagePlus className="h-3.5 w-3.5" />
+                        <span>
+                          {uploadingField === 'favicon'
+                            ? localize('Uploading...', 'جارٍ الرفع...')
+                            : localize('Upload Icon', 'رفع الأيقونة')}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          disabled={uploadingField !== null}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0] ?? null;
+                            e.target.value = '';
+                            void handleUploadBrandImage('favicon', file);
+                          }}
+                        />
+                      </label>
+                      {form.faviconFileId && (
+                        <button
+                          type="button"
+                          onClick={() => setForm((prev) => ({ ...prev, faviconFileId: null }))}
+                          className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs text-red-600"
+                          style={{ borderColor: 'var(--color-border)' }}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          {localize('Remove', 'إزالة')}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -470,15 +477,17 @@ export function BusinessSetupPanel() {
                 />
                 <span>{localize('Mark business setup wizard completed', 'تأكيد اكتمال معالج الإعداد')}</span>
               </label>
-              <button
-                type="submit"
-                disabled={saving}
-                className="theme-btn inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white"
-                style={{ backgroundColor: 'var(--color-primary)' }}
-              >
-                <Save className="h-4 w-4" />
-                {saving ? localize('Saving...', 'جارٍ الحفظ...') : localize('Save Business Profile', 'حفظ بيانات المتجر')}
-              </button>
+              {canWriteBusiness && (
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="theme-btn inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white"
+                  style={{ backgroundColor: 'var(--color-primary)' }}
+                >
+                  <Save className="h-4 w-4" />
+                  {saving ? localize('Saving...', 'جارٍ الحفظ...') : localize('Save Business Profile', 'حفظ بيانات المتجر')}
+                </button>
+              )}
             </div>
           </form>
         )}

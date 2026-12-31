@@ -190,6 +190,10 @@ export function AdminDashboardPage() {
         {allowedTabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
+          const label =
+            tab.key === 'themes' && !hasPermission('themes:read') && hasPermission('banners:read')
+              ? localize('Banners', 'البنرات الترويجية')
+              : localize(tab.labelEn, tab.labelAr);
           return (
             <button
               key={tab.key}
@@ -204,7 +208,7 @@ export function AdminDashboardPage() {
               }}
             >
               <Icon className="h-4 w-4" />
-              <span>{localize(tab.labelEn, tab.labelAr)}</span>
+              <span>{label}</span>
             </button>
           );
         })}
