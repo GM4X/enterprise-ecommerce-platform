@@ -164,14 +164,14 @@ export function Header() {
                 <Store className="h-4 w-4 sm:h-5 sm:w-5" />
               </span>
             )}
-            <span className="min-w-0 text-sm sm:text-base font-extrabold truncate max-w-[170px] sm:max-w-[240px]">
+            <span className="min-w-0 text-sm sm:text-base font-extrabold truncate max-w-[190px] sm:max-w-[270px]">
               {brandName}
             </span>
           </Link>
 
           {/* Desktop Navigation */}
           <nav
-            className={`hidden lg:flex items-center gap-5 text-sm font-medium ${
+            className={`hidden lg:flex items-center gap-4 text-sm font-medium ${
               layout === 'centered' ? 'lg:order-1' : ''
             }`}
           >
