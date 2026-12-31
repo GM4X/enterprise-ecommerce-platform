@@ -230,7 +230,7 @@ export function AccountPage() {
           </div>
 
           {showMfaSetup && !user.mfaEnabled && (
-            <MfaGateCard onDone={() => setShowMfaSetup(false)} />
+            <MfaGateCard onDone={() => setShowMfaSetup(false)} onCancel={() => setShowMfaSetup(false)} />
           )}
         </div>
       )}

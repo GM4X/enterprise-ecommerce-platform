@@ -1,22 +1,54 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { KeyRound, Lock, ShieldCheck, UserPlus } from 'lucide-react';
+import QRCode from 'qrcode';
+import { Check, Copy, KeyRound, Lock, LogOut, QrCode, ShieldCheck, UserPlus } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { ApiClientError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
-export function MfaGateCard({ onDone }: { onDone?: () => void }) {
-  const { t } = useI18n();
-  const { user, mfaState, setupMfa, enableMfa, verifyMfa, recoverMfa } = useAuth();
+export function MfaGateCard({ onDone, onCancel }: { onDone?: () => void; onCancel?: () => void }) {
+  const { t, localize } = useI18n();
+  const { user, mfaState, setupMfa, enableMfa, verifyMfa, recoverMfa, logout } = useAuth();
   const navigate = useNavigate();
 
   const [code, setCode] = useState('');
   const [useRecovery, setUseRecovery] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState('');
   const [setupData, setSetupData] = useState<{ secretBase32: string; otpauthUri: string } | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [copiedSecret, setCopiedSecret] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!setupData?.otpauthUri) {
+      setQrDataUrl(null);
+      return;
+    }
+    let active = true;
+    void QRCode.toDataURL(setupData.otpauthUri, { width: 200, margin: 1 })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [setupData]);
+
+  const handleCopySecret = async () => {
+    if (!setupData?.secretBase32) return;
+    try {
+      await navigator.clipboard.writeText(setupData.secretBase32);
+      setCopiedSecret(true);
+      setTimeout(() => setCopiedSecret(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const finish = () => {
     if (onDone) onDone();
@@ -53,41 +85,64 @@ export function MfaGateCard({ onDone }: { onDone?: () => void }) {
     );
   }
 
-  if (mfaState === 'pending_setup' || (!user?.mfaEnabled && setupData)) {
+  if (mfaState === 'pending_setup' || !user?.mfaEnabled) {
     return (
       <div
         className="theme-card rounded-2xl border p-6 space-y-4"
         style={{ borderColor: 'var(--color-border)' }}
       >
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5" style={{ color: 'var(--color-primary)' }} />
-          <h2 className="text-lg font-bold">{t.auth.mfaSetupTitle}</h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5" style={{ color: 'var(--color-primary)' }} />
+            <h2 className="text-lg font-bold">{t.auth.mfaSetupTitle}</h2>
+          </div>
+          {onCancel && mfaState === 'verified' && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="text-xs font-semibold hover:underline"
+              style={{ color: 'var(--color-muted)' }}
+            >
+              {localize('Cancel', 'إلغاء')}
+            </button>
+          )}
         </div>
         <p className="text-xs sm:text-sm" style={{ color: 'var(--color-muted)' }}>
           {t.auth.mfaSetupSubtitle}
         </p>
 
         {!setupData ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setError(null);
-              try {
-                const res = await setupMfa();
-                setSetupData(res);
-              } catch (err) {
-                setError(err instanceof ApiClientError ? err.message : 'Failed to initialize MFA');
-              } finally {
-                setBusy(false);
-              }
-            }}
-            className="theme-btn w-full py-2.5 text-sm font-semibold text-white"
-            style={{ backgroundColor: 'var(--color-primary)' }}
-          >
-            {t.auth.mfaGenerateBtn}
-          </button>
+          <div className="space-y-3">
+            <div
+              className="rounded-xl border p-3 text-xs space-y-1.5"
+              style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg)' }}
+            >
+              <div className="font-bold">{localize('How it works (3 simple steps):', 'كيف تعمل (3 خطوات بسيطة):')}</div>
+              <p>1. {localize('Install Google Authenticator or Authy on your phone.', 'ثبّت تطبيق Google Authenticator أو Authy على هاتفك.')}</p>
+              <p>2. {localize('Click the button below to generate your QR code.', 'اضغط الزر أدناه لإظهار رمز QR.')}</p>
+              <p>3. {localize('Scan the QR code and enter the 6-digit number.', 'امسح الرمز وأدخل الرقم المكوّن من 6 أرقام.')}</p>
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError(null);
+                try {
+                  const res = await setupMfa();
+                  setSetupData(res);
+                } catch (err) {
+                  setError(err instanceof ApiClientError ? err.message : 'Failed to initialize MFA');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="theme-btn w-full py-2.5 text-sm font-semibold text-white"
+              style={{ backgroundColor: 'var(--color-primary)' }}
+            >
+              {t.auth.mfaGenerateBtn}
+            </button>
+          </div>
         ) : (
           <form
             onSubmit={async (e) => {
@@ -105,23 +160,50 @@ export function MfaGateCard({ onDone }: { onDone?: () => void }) {
             }}
             className="space-y-4"
           >
-            <div className="rounded-lg border p-3 text-xs space-y-2" style={{ borderColor: 'var(--color-border)' }}>
-              <div>
-                <div className="font-semibold">{t.auth.mfaSecretLabel}</div>
-                <div className="mt-1 font-mono break-all select-all" dir="ltr">
-                  {setupData.secretBase32}
+            <div
+              className="rounded-xl border p-4 text-xs space-y-3"
+              style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg)' }}
+            >
+              <div className="flex flex-col items-center gap-2 text-center">
+                <div className="inline-flex items-center gap-1.5 font-bold">
+                  <QrCode className="h-4 w-4" style={{ color: 'var(--color-primary)' }} />
+                  <span>{localize('Step 1: Scan this QR code in your authenticator app', 'الخطوة 1: امسح رمز QR بتطبيق المصادقة')}</span>
                 </div>
+                {qrDataUrl && (
+                  <img
+                    src={qrDataUrl}
+                    alt="MFA QR Code"
+                    className="h-44 w-44 rounded-xl border bg-white p-2"
+                    style={{ borderColor: 'var(--color-border)' }}
+                  />
+                )}
               </div>
-              <div>
-                <div className="font-semibold">{t.auth.mfaOtpUriLabel}</div>
-                <div className="mt-1 font-mono text-[11px] break-all select-all" dir="ltr">
-                  {setupData.otpauthUri}
+
+              <div className="border-t pt-2.5 space-y-1.5" style={{ borderColor: 'var(--color-border)' }}>
+                <div className="font-semibold">
+                  {localize('Or enter setup key manually:', 'أو أدخل المفتاح يدوياً (إذا تعذر مسح QR):')}
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-lg border bg-white/80 px-2.5 py-1.5 dark:bg-slate-900/60" style={{ borderColor: 'var(--color-border)' }}>
+                  <span className="font-mono text-xs break-all select-all" dir="ltr">
+                    {setupData.secretBase32}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopySecret()}
+                    className="inline-flex shrink-0 items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold"
+                    style={{ borderColor: 'var(--color-border)' }}
+                  >
+                    {copiedSecret ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                    <span>{copiedSecret ? localize('Copied', 'تم النسخ') : localize('Copy', 'نسخ')}</span>
+                  </button>
                 </div>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">{t.auth.mfaCodeLabel}</label>
+              <label className="block text-xs font-semibold mb-1">
+                {localize('Step 2: Enter the 6-digit code from the app', 'الخطوة 2: أدخل الرمز المكون من 6 أرقام من التطبيق')}
+              </label>
               <input
                 type="text"
                 inputMode="numeric"
@@ -147,6 +229,20 @@ export function MfaGateCard({ onDone }: { onDone?: () => void }) {
               {t.auth.mfaEnableBtn}
             </button>
           </form>
+        )}
+
+        {mfaState === 'pending_setup' && (
+          <div className="border-t pt-3 flex justify-end" style={{ borderColor: 'var(--color-border)' }}>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
+              style={{ color: 'var(--color-muted)' }}
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>{localize('Sign out / Switch account', 'تسجيل الخروج / تبديل الحساب')}</span>
+            </button>
+          </div>
         )}
       </div>
     );
@@ -247,17 +343,29 @@ export function MfaGateCard({ onDone }: { onDone?: () => void }) {
         </form>
       )}
 
-      <button
-        type="button"
-        onClick={() => {
-          setUseRecovery((v) => !v);
-          setError(null);
-        }}
-        className="text-xs font-semibold hover:underline"
-        style={{ color: 'var(--color-primary)' }}
-      >
-        {t.auth.mfaUseRecovery}
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <button
+          type="button"
+          onClick={() => {
+            setUseRecovery((v) => !v);
+            setError(null);
+          }}
+          className="text-xs font-semibold hover:underline"
+          style={{ color: 'var(--color-primary)' }}
+        >
+          {t.auth.mfaUseRecovery}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void logout()}
+          className="inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          <span>{localize('Sign out / Switch account', 'تسجيل الخروج / تبديل الحساب')}</span>
+        </button>
+      </div>
     </div>
   );
 }
