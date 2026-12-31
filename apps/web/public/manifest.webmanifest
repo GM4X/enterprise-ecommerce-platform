@@ -1,13 +1,13 @@
 {
-  "name": "Enterprise Commerce Courier PWA",
-  "short_name": "Courier PWA",
-  "description": "Mobile-first bilingual courier delivery & proof-of-delivery app",
-  "start_url": "/courier",
+  "name": "مفتاح وإخوانه للتجارة العامة — Miftah & Brothers",
+  "short_name": "مفتاح وإخوانه",
+  "description": "منصة مفتاح وإخوانه للتجارة العامة — تسوق متعدد الفروع وتوصيل سريع",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#f8fafc",
-  "theme_color": "#0f766e",
+  "theme_color": "#0c3b5e",
   "lang": "ar",
   "dir": "auto",
   "icons": [
@@ -15,13 +15,25 @@
       "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

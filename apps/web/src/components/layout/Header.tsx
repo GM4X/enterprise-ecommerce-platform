@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  Download,
   Globe,
   MapPin,
   Menu,
@@ -17,11 +18,13 @@ import {
 import { useI18n } from '../../i18n';
 import { resolveApiUrl } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { usePwaInstall } from '../../lib/pwa';
 import { useTheme } from '../../lib/theme';
 
 export function Header() {
   const { locale, t, localize, toggleLocale } = useI18n();
   const { user, logout, stopImpersonation, hasPermission, hasAnyRole } = useAuth();
+  const { canInstall, promptInstall } = usePwaInstall();
   const {
     businessProfile,
     branches,
@@ -234,6 +237,23 @@ export function Header() {
               </label>
             )}
 
+            {/* Install App (PWA) Button */}
+            {canInstall && (
+              <button
+                type="button"
+                onClick={() => void promptInstall()}
+                className="theme-btn hidden sm:inline-flex shrink-0 items-center gap-1 border px-2.5 py-1.5 text-xs font-semibold transition hover:opacity-85"
+                style={{
+                  borderColor: 'var(--color-primary)',
+                  backgroundColor: 'var(--color-bg)',
+                  color: 'var(--color-primary)',
+                }}
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" />
+                <span>{localize('Install App', 'تثبيت التطبيق')}</span>
+              </button>
+            )}
+
             {/* AR / EN Switcher */}
             <button
               type="button"
@@ -398,6 +418,20 @@ export function Header() {
                 <Link to="/super-admin" onClick={() => setMobileOpen(false)} className="py-1 font-medium">
                   {t.nav.superAdmin}
                 </Link>
+              )}
+              {canInstall && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    void promptInstall();
+                  }}
+                  className="inline-flex items-center gap-1.5 py-1 text-start font-semibold"
+                  style={{ color: 'var(--color-primary)' }}
+                >
+                  <Download className="h-4 w-4" />
+                  <span>{localize('Install App', 'تثبيت كتطبيق')}</span>
+                </button>
               )}
             </div>
           </div>

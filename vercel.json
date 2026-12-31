@@ -15,7 +15,7 @@
       "destination": "/api/index.mjs"
     },
     {
-      "source": "/((?!api/|assets/|manifest\\.webmanifest|sw\\.js|favicon\\.ico).*)",
+      "source": "/((?!api/|assets/|icons/|manifest\\.webmanifest|sw\\.js|favicon\\.ico|miftah-logo\\.jpg).*)",
       "destination": "/index.html"
     }
   ]
