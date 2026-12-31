@@ -258,7 +258,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       const { roles, permissions } = await loadUserRolesAndPermissions(app.db, user.id);
       const mfaState = determineInitialMfaState(
         roles.map((r) => r.slug),
-        Boolean(user.mfa_enabled)
+        Boolean(user.mfa_enabled),
+        app.config.enforceMfa
       );
       const guestToken = getGuestCartToken(request);
 

@@ -35,6 +35,10 @@ const envSchema = z.object({
     .optional()
     .transform((v) => v !== 'false'),
   DEV_MFA_SEED_SECRET: z.string().default('JBSWY3DPEHPK3PXP'),
+  ENFORCE_MFA: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
 
   MAPS_PROVIDER: z.string().default('builtin'),
   WHATSAPP_API_URL: z.string().optional().default(''),
@@ -64,6 +68,7 @@ export interface AppConfig {
   impersonationMaxMinutes: number;
   seedDevMfa: boolean;
   devMfaSeedSecret: string;
+  enforceMfa: boolean;
   mapsProvider: string;
   whatsappApiUrl: string;
   whatsappApiToken: string;
@@ -126,6 +131,7 @@ export function loadConfig(overrides: Partial<Record<string, string>> = {}): App
     impersonationMaxMinutes: parsed.IMPERSONATION_MAX_MINUTES,
     seedDevMfa: parsed.SEED_DEV_MFA,
     devMfaSeedSecret: parsed.DEV_MFA_SEED_SECRET,
+    enforceMfa: parsed.ENFORCE_MFA,
     mapsProvider: parsed.MAPS_PROVIDER,
     whatsappApiUrl: parsed.WHATSAPP_API_URL,
     whatsappApiToken: parsed.WHATSAPP_API_TOKEN,

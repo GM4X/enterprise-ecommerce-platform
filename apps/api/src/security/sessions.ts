@@ -96,8 +96,12 @@ export async function loadUserRolesAndPermissions(
 
 export function determineInitialMfaState(
   roleSlugs: string[],
-  userMfaEnabled: boolean
+  userMfaEnabled: boolean,
+  enforceMfa = false
 ): MfaState {
+  if (!enforceMfa) {
+    return 'verified';
+  }
   const requiresMfa = roleSlugs.some((slug) =>
     (SENSITIVE_MFA_ROLES as readonly string[]).includes(slug as SystemRoleSlug)
   );

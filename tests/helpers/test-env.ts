@@ -39,6 +39,7 @@ export async function createTestContext(
     STORAGE_DRIVER: 'local',
     STORAGE_ROOT: storageRoot,
     SEED_DEV_MFA: 'true',
+    ENFORCE_MFA: 'true',
     ...configOverrides,
   });
 

@@ -586,4 +586,33 @@ describe('Security: Auth, MFA, CSRF, Live Sessions, Impersonation, Audit Log & F
     expect(okGet.headers['content-security-policy']).toBe("default-src 'none'");
     expect(okGet.rawPayload.equals(pngBytes)).toBe(true);
   });
+
+  it('logs in all roles directly as verified when ENFORCE_MFA=false (production default)', async () => {
+    const noMfaCtx = await createTestContext({ ENFORCE_MFA: 'false' });
+    try {
+      for (const creds of [
+        { identifier: 'superadmin@example.com', password: 'Admin@123456!' },
+        { identifier: 'owner@example.com', password: 'Owner@123456!' },
+        { identifier: 'finance@example.com', password: 'Finance@123456!' },
+      ]) {
+        const res = await noMfaCtx.app.inject({
+          method: 'POST',
+          url: '/api/v1/auth/login',
+          payload: creds,
+        });
+        expect(res.statusCode).toBe(200);
+        expect(res.json().mfaState).toBe('verified');
+
+        const cookie = extractSidCookie(res.headers['set-cookie']);
+        const adminRes = await noMfaCtx.app.inject({
+          method: 'GET',
+          url: '/api/v1/orders',
+          headers: { cookie },
+        });
+        expect(adminRes.statusCode).toBe(200);
+      }
+    } finally {
+      await noMfaCtx.cleanup();
+    }
+  });
 });

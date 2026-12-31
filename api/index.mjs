@@ -38,6 +38,9 @@ async function initApp() {
   } else {
     await seedGeneralTradingCategories(db);
   }
+  if (!config.enforceMfa) {
+    await db.run("UPDATE sessions SET mfa_state = 'verified' WHERE mfa_state != 'verified'");
+  }
 
   const app = await buildServer({ db, config, storage, logger: false });
   await app.ready();
