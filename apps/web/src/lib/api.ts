@@ -235,12 +235,78 @@ export function resolveApiUrl(path: string): string {
   return path.startsWith('http://') || path.startsWith('https://') ? path : `${API_BASE}${path}`;
 }
 
+async function compressImageForUpload(
+  file: File,
+  category: 'logo' | 'product' | 'banner' | 'qr'
+): Promise<File> {
+  if (
+    typeof document === 'undefined' ||
+    !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)
+  ) {
+    return file;
+  }
+
+  const maxDim = category === 'logo' || category === 'qr' ? 1024 : 1600;
+  const maxDirectBytes = 1.2 * 1024 * 1024;
+
+  try {
+    const objectUrl = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Failed to decode image'));
+      el.src = objectUrl;
+    });
+    URL.revokeObjectURL(objectUrl);
+
+    const width = img.naturalWidth || img.width;
+    const height = img.naturalHeight || img.height;
+    if (file.size <= maxDirectBytes && width <= maxDim && height <= maxDim) {
+      return file;
+    }
+
+    const scale = Math.min(1, maxDim / Math.max(width, height));
+    const targetW = Math.max(1, Math.round(width * scale));
+    const targetH = Math.max(1, Math.round(height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const toBlobAsync = (mime: string, quality?: number) =>
+      new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality));
+
+    // Preserve PNG transparency for small logos/icons when compact enough; otherwise use WebP/JPEG
+    let outMime = file.type === 'image/png' && category === 'logo' ? 'image/png' : 'image/webp';
+    let blob = await toBlobAsync(outMime, outMime === 'image/png' ? undefined : 0.85);
+    if (!blob || blob.size > 2 * 1024 * 1024) {
+      outMime = 'image/webp';
+      blob = await toBlobAsync(outMime, 0.78);
+    }
+    if (!blob || blob.size > 2.5 * 1024 * 1024) {
+      outMime = 'image/jpeg';
+      blob = await toBlobAsync(outMime, 0.72);
+    }
+    if (!blob) return file;
+
+    const ext = outMime === 'image/png' ? 'png' : outMime === 'image/webp' ? 'webp' : 'jpg';
+    const baseName = file.name.replace(/\.[^.]+$/, '') || category;
+    return new File([blob], `${baseName}.${ext}`, { type: outMime });
+  } catch {
+    return file;
+  }
+}
+
 export async function uploadMediaFile(
   file: File,
   category: 'logo' | 'product' | 'banner' | 'qr'
 ): Promise<{ fileId: string; url: string; mimeType: string; sizeBytes: number }> {
+  const optimized = await compressImageForUpload(file, category);
   const formData = new FormData();
-  formData.append('file', file);
+  formData.append('file', optimized);
   return apiFetch<{ fileId: string; url: string; mimeType: string; sizeBytes: number }>(
     `/api/v1/files/upload?category=${encodeURIComponent(category)}`,
     {

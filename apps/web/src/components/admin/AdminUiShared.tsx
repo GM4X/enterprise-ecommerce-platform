@@ -8,6 +8,15 @@ export function formatApiError(
   localize: (en: string, ar: string) => string
 ): { message: string; isForbidden: boolean } {
   if (err instanceof ApiClientError) {
+    if (err.status === 413) {
+      return {
+        isForbidden: false,
+        message: localize(
+          'Uploaded file is too large (maximum 4 MB). Please choose a smaller image.',
+          'حجم الملف المرفوع كبير جداً (الحد الأقصى 4 ميجابايت). يرجى اختيار صورة أصغر.'
+        ),
+      };
+    }
     if (err.status === 403) {
       return {
         isForbidden: true,
