@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ImagePlus, Package, Plus } from 'lucide-react';
+import { ImagePlus, Package, Plus, Save, Trash2 } from 'lucide-react';
 import {
   apiFetch,
   resolveApiUrl,
@@ -40,6 +40,7 @@ export function CatalogInventoryPanel({ branches }: { branches: BranchDTO[] }) {
   const [inventory, setInventory] = useState<BranchInventoryItem[]>([]);
   const [invBranchFilter, setInvBranchFilter] = useState('');
   const [stockDrafts, setStockDrafts] = useState<Record<string, number>>({});
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +89,12 @@ export function CatalogInventoryPanel({ branches }: { branches: BranchDTO[] }) {
         map[`${item.branchId}::${item.variantId}`] = item.stockQty;
       }
       setStockDrafts(map);
+      const pMap: Record<string, string> = {};
+      for (const p of prodRes.items) {
+        const fv = p.variants[0];
+        if (fv) pMap[fv.id] = (fv.priceMinor / 100).toFixed(2);
+      }
+      setPriceDrafts(pMap);
     } catch (err) {
       const parsed = formatApiError(err, localize);
       setError(parsed.message);
@@ -145,6 +152,54 @@ export function CatalogInventoryPanel({ branches }: { branches: BranchDTO[] }) {
       setIsForbidden(parsed.isForbidden);
     } finally {
       setUploadingKey(null);
+    }
+  };
+
+  const handleUpdateVariantPrice = async (variantId: string) => {
+    const raw = priceDrafts[variantId];
+    const num = Number(raw);
+    if (!Number.isFinite(num) || num < 0) return;
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiFetch(`/api/v1/admin/variants/${variantId}`, {
+        method: 'PUT',
+        body: { priceMinor: Math.round(num * 100) },
+      });
+      await load();
+      setSuccess(localize('Product price updated.', 'تم تحديث سعر المنتج.'));
+    } catch (err) {
+      const parsed = formatApiError(err, localize);
+      setError(parsed.message);
+      setIsForbidden(parsed.isForbidden);
+    }
+  };
+
+  const handleDeleteProduct = async (product: ProductDTO) => {
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiFetch(`/api/v1/admin/products/${product.id}`, { method: 'DELETE' });
+      await load();
+      setSuccess(localize('Product deleted.', 'تم حذف المنتج.'));
+    } catch (err) {
+      const parsed = formatApiError(err, localize);
+      setError(parsed.message);
+      setIsForbidden(parsed.isForbidden);
+    }
+  };
+
+  const handleDeleteCategory = async (cat: CategoryDTO) => {
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiFetch(`/api/v1/admin/categories/${cat.id}`, { method: 'DELETE' });
+      await load();
+      setSuccess(localize('Category deleted.', 'تم حذف القسم.'));
+    } catch (err) {
+      const parsed = formatApiError(err, localize);
+      setError(parsed.message);
+      setIsForbidden(parsed.isForbidden);
     }
   };
 
@@ -545,34 +600,105 @@ export function CatalogInventoryPanel({ branches }: { branches: BranchDTO[] }) {
                   </div>
                 </div>
                 {canWriteCatalog && firstVariant && (
-                  <label
-                    className="theme-btn inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-xs font-semibold shrink-0"
-                    style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg)' }}
-                  >
-                    <ImagePlus className="h-3.5 w-3.5" />
-                    <span>
-                      {uploadingKey === p.id
-                        ? localize('Uploading...', 'جارٍ الرفع...')
-                        : imgId
-                          ? localize('Change Image', 'تغيير الصورة')
-                          : localize('Upload Image', 'رفع صورة')}
-                    </span>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      className="hidden"
-                      disabled={uploadingKey !== null}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0] ?? null;
-                        e.target.value = '';
-                        void handleUploadImage(p.id, f, firstVariant.id);
-                      }}
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      aria-label={localize('Price', 'السعر')}
+                      value={priceDrafts[firstVariant.id] ?? (firstVariant.priceMinor / 100).toFixed(2)}
+                      onChange={(e) =>
+                        setPriceDrafts((prev) => ({ ...prev, [firstVariant.id]: e.target.value }))
+                      }
+                      className="w-24 rounded-lg border px-2 py-1 text-xs"
+                      style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border)' }}
                     />
-                  </label>
+                    <button
+                      type="button"
+                      onClick={() => void handleUpdateVariantPrice(firstVariant.id)}
+                      className="theme-btn inline-flex items-center gap-1 border px-2.5 py-1.5 text-xs font-semibold"
+                      style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg)' }}
+                    >
+                      <Save className="h-3 w-3" />
+                      {localize('Price', 'حفظ السعر')}
+                    </button>
+                    <label
+                      className="theme-btn inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-xs font-semibold"
+                      style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg)' }}
+                    >
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      <span>
+                        {uploadingKey === p.id
+                          ? localize('Uploading...', 'جارٍ الرفع...')
+                          : imgId
+                            ? localize('Change Image', 'تغيير الصورة')
+                            : localize('Upload Image', 'رفع صورة')}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        disabled={uploadingKey !== null}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0] ?? null;
+                          e.target.value = '';
+                          void handleUploadImage(p.id, f, firstVariant.id);
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteProduct(p)}
+                      title={localize('Delete product', 'حذف المنتج')}
+                      className="rounded-lg border p-1.5 text-red-600 hover:bg-red-50"
+                      style={{ borderColor: 'var(--color-border)' }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 )}
               </div>
             );
           })}
+        </div>
+      </PanelCard>
+
+      {/* Categories List */}
+      <PanelCard title={localize(`Categories (${categories.length})`, `الأقسام (${categories.length})`)}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {categories.map((cat) => (
+            <div
+              key={cat.id}
+              className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+              style={{ borderColor: 'var(--color-border)' }}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                {cat.imageFileId && (
+                  <img
+                    src={resolveApiUrl(`/api/v1/files/${cat.imageFileId}`)}
+                    alt={localize(cat.nameEn, cat.nameAr)}
+                    className="h-8 w-8 rounded object-cover border bg-white shrink-0"
+                  />
+                )}
+                <div className="min-w-0">
+                  <div className="font-semibold truncate">{localize(cat.nameEn, cat.nameAr)}</div>
+                  <div className="font-mono text-[10px]" style={{ color: 'var(--color-muted)' }}>
+                    {cat.slug}
+                  </div>
+                </div>
+              </div>
+              {canWriteCatalog && (
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteCategory(cat)}
+                  title={localize('Delete category', 'حذف القسم')}
+                  className="rounded p-1 text-red-600 hover:bg-red-50 shrink-0"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          ))}
         </div>
       </PanelCard>
     </div>

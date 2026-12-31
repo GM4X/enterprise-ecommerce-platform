@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ExternalLink, X } from 'lucide-react';
+import { Check, ExternalLink, Save, X } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { useI18n } from '../../i18n';
 import { formatApiError, PanelCard, StatusAlert } from './AdminUiShared';
 
@@ -79,11 +80,14 @@ interface PaymentMethodRow {
 
 export function PaymentsQueuePanel() {
   const { localize, formatPrice } = useI18n();
+  const { hasPermission } = useAuth();
+  const canConfigurePayments = hasPermission('payments:configure');
   const localizeRef = useRef(localize);
   localizeRef.current = localize;
 
   const [rawPending, setRawPending] = useState<PendingPaymentItem[]>([]);
   const [methods, setMethods] = useState<PaymentMethodRow[]>([]);
+  const [methodDrafts, setMethodDrafts] = useState<Record<string, { accountNumber: string; accountHolderName: string }>>({});
   const [expectedRefByTx, setExpectedRefByTx] = useState<Record<string, string>>({});
   const [noteByTx, setNoteByTx] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -107,7 +111,16 @@ export function PaymentsQueuePanel() {
         ).catch(() => ({ paymentMethods: [] as PaymentMethodRow[], methods: undefined })),
       ]);
       setRawPending(pRes.items ?? pRes.transactions ?? pRes.payments ?? []);
-      setMethods(mRes.paymentMethods ?? mRes.methods ?? []);
+      const loadedMethods = mRes.paymentMethods ?? mRes.methods ?? [];
+      setMethods(loadedMethods);
+      const drafts: Record<string, { accountNumber: string; accountHolderName: string }> = {};
+      for (const m of loadedMethods) {
+        drafts[m.id] = {
+          accountNumber: m.accountNumber ?? m.account_number ?? '',
+          accountHolderName: m.accountHolderName ?? m.account_holder_name ?? '',
+        };
+      }
+      setMethodDrafts(drafts);
     } catch (err) {
       const parsed = formatApiError(err, localizeRef.current);
       setError(parsed.message);
@@ -209,6 +222,28 @@ export function PaymentsQueuePanel() {
       });
       await load();
       setSuccess(localize('Payment method updated.', 'تم تحديث وسيلة الدفع.'));
+    } catch (err) {
+      const parsed = formatApiError(err, localize);
+      setError(parsed.message);
+      setIsForbidden(parsed.isForbidden);
+    }
+  };
+
+  const saveMethodDetails = async (m: PaymentMethodRow) => {
+    const draft = methodDrafts[m.id];
+    if (!draft) return;
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiFetch(`/api/v1/admin/payment-methods/${m.id}`, {
+        method: 'PUT',
+        body: {
+          accountNumber: draft.accountNumber.trim() || null,
+          accountHolderName: draft.accountHolderName.trim() || null,
+        },
+      });
+      await load();
+      setSuccess(localize('Wallet/bank account details saved.', 'تم حفظ بيانات الحساب/المحفظة بنجاح.'));
     } catch (err) {
       const parsed = formatApiError(err, localize);
       setError(parsed.message);
@@ -323,28 +358,72 @@ export function PaymentsQueuePanel() {
 
       {methods.length > 0 && (
         <PanelCard title={localize('Configured Payment Methods & Wallets', 'وسائل الدفع والمحافظ المفعّلة')}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {methods.map((m) => {
               const active = Boolean(m.isActive ?? m.is_active);
+              const draft = methodDrafts[m.id] ?? {
+                accountNumber: m.accountNumber ?? m.account_number ?? '',
+                accountHolderName: m.accountHolderName ?? m.account_holder_name ?? '',
+              };
               return (
-                <div key={m.id} className="flex items-center justify-between rounded-xl border p-3 text-sm" style={{ borderColor: 'var(--color-border)' }}>
-                  <div>
-                    <div className="font-semibold">
-                      {localize(m.nameEn ?? m.name_en ?? m.code, m.nameAr ?? m.name_ar ?? m.code)}
+                <div key={m.id} className="rounded-xl border p-3.5 text-sm space-y-2.5" style={{ borderColor: 'var(--color-border)' }}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-semibold">
+                        {localize(m.nameEn ?? m.name_en ?? m.code, m.nameAr ?? m.name_ar ?? m.code)}
+                      </div>
+                      <div className="text-xs font-mono" style={{ color: 'var(--color-muted)' }}>
+                        {m.code} • {m.mode}
+                      </div>
                     </div>
-                    <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                      {m.mode} {m.accountNumber || m.account_number ? `— ${m.accountNumber ?? m.account_number}` : ''}
-                    </div>
+                    <button
+                      type="button"
+                      disabled={!canConfigurePayments}
+                      onClick={() => void toggleMethod(m)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                        active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {active ? localize('Enabled', 'مفعل') : localize('Disabled', 'معطل')}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void toggleMethod(m)}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                      active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {active ? localize('Enabled', 'مفعل') : localize('Disabled', 'معطل')}
-                  </button>
+                  {m.mode !== 'cod' && canConfigurePayments && (
+                    <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-1">
+                      <input
+                        placeholder={localize('Account / Wallet Number', 'رقم الحساب / المحفظة')}
+                        value={draft.accountNumber}
+                        onChange={(e) =>
+                          setMethodDrafts((prev) => ({
+                            ...prev,
+                            [m.id]: { ...draft, accountNumber: e.target.value },
+                          }))
+                        }
+                        className="sm:col-span-2 rounded-lg border px-2.5 py-1.5 text-xs"
+                        style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border)' }}
+                      />
+                      <input
+                        placeholder={localize('Account Holder Name', 'اسم صاحب الحساب')}
+                        value={draft.accountHolderName}
+                        onChange={(e) =>
+                          setMethodDrafts((prev) => ({
+                            ...prev,
+                            [m.id]: { ...draft, accountHolderName: e.target.value },
+                          }))
+                        }
+                        className="sm:col-span-2 rounded-lg border px-2.5 py-1.5 text-xs"
+                        style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border)' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void saveMethodDetails(m)}
+                        className="theme-btn inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white"
+                        style={{ backgroundColor: 'var(--color-primary)' }}
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        {localize('Save', 'حفظ')}
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}

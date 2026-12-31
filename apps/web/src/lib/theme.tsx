@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   api,
+  resolveApiUrl,
   type ActiveThemePayload,
   type BannerDTO,
   type BootstrapResponse,
@@ -163,6 +164,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           ? bootstrap.businessProfile.nameAr
           : bootstrap.businessProfile.nameEn;
       document.title = name;
+
+      const iconId = bootstrap.businessProfile.faviconFileId || bootstrap.businessProfile.logoFileId;
+      if (iconId) {
+        let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
+        if (!link) {
+          link = document.createElement('link');
+          link.rel = 'icon';
+          document.head.appendChild(link);
+        }
+        link.href = resolveApiUrl(`/api/v1/files/${iconId}`);
+      }
     }
   }, [bootstrap, locale]);
 
